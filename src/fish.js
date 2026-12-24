@@ -79,7 +79,7 @@ export class School {
     const dz = T.mode === 'top' ? Math.max(0, f.dep - 2.6) : Math.abs(lureDepth - Math.min(f.dep, bottom)); const dk = Math.exp(-dz * dz / 7); if (dk < .5) why.push(lureDepth < f.dep ? 'deeper' : 'shallower'); a *= .25 + .75 * dk
     const low = tod !== 'day'; if (T.low) a *= low ? 1.25 : .7; if (S.low) a *= low ? 1.2 : .75; if (f.sp === 'largemouth' && low) a *= 1.1
     if (T.mode === 'swim') a *= speed > .35 ? (speed > 3.6 ? .75 : 1.1) : .45; if (T.mode === 'swim' && speed <= .35) why.push('faster'); if (T.mode === 'bottom' && speed > 1.6) { a *= .5; why.push('slower') }
-    if (T.big) a *= f.len > 18 ? 1.3 : .35; if (f.legend) a *= id === 'frog' || id === 'swimbait' ? .42 : .04
+    if (T.big) a *= f.len > 18 ? 1.3 : .35; const lb = this.weight(f); if (T.up && lb > T.up) { a *= Math.max(.03, Math.pow(T.up / lb, 2.2)); why.unshift('bigger') } if (f.legend) a *= id === 'frog' || id === 'swimbait' ? .42 : .04
     return { a: a * f.mood, why: why[0] || 'mood' }
   }
 }

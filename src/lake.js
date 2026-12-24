@@ -16,6 +16,7 @@ export const SPOTS = [
   { id: 'deep', name: 'The Deep Hole', x: 10, z: -130, r: 45, type: 'deep', tip: 'Forty feet of cold water. Trout high, catfish low.' },
   { id: 'shop', name: "Sully's Bait & Tackle", x: 0, z: 252, r: 26, type: 'shop', tip: 'Lures, live bait and gear.' },
 ]
+export const NOWAKE = [{ x: 0, z: 222, r: 40 }, { x: 210, z: -14, r: 66 }]
 export const DOCK = { x: 0, z: 244 }                 // where the boat ties up
 const smin = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k); return lerp(b, a, h) - k * h * (1 - h) }
 function rawH(x, z) {

@@ -4,6 +4,7 @@ import { Kit, at, rbox, loft, mats } from './build.js'
 import { canvasTex, clamp, lerp, smooth, damp } from './util.js'
 import { height, shore } from './lake.js'
 import { U } from './env.js'
+import { swell } from './sea.js'
 const Z0 = -2.9, Z1 = 3.3, LEN = Z1 - Z0
 const hw = t => 1.15 * (1 - Math.pow(clamp((t - .46) / .54), 2.5) * .90), sheer = t => .54 + .13 * t * t, keel = t => -.30 + .70 * Math.pow(clamp((t - .52) / .48), 2.3)
 export const PAINTS = { ember: ['#7d1510', '#d9471b', '#f4e9d8'], lagoon: ['#063d4a', '#17a2a0', '#f2efe2'], midnight: ['#0a1230', '#3a57c4', '#dfe6f2'], forest: ['#12301c', '#7fae3a', '#f0ead2'] }
@@ -19,7 +20,7 @@ function hullTex(p) {
 }
 export class Boat {
   constructor(scene, over, people) {
-    this.pos = new THREE.Vector3(0, 0, 214); this.h = Math.PI; this.v = 0; this.vh = 0; this.pitch = 0; this.roll = 0; this.bob = 0; this.steer = 0; this.thr = 0
+    this.pos = new THREE.Vector3(0, 0, 214); this.h = Math.PI; this.v = 0; this.vh = 0; this.pitch = 0; this.roll = 0; this.bob = 0; this.steer = 0; this.thr = 0; this.ag = 0; this.agr = 0; this.frozen = false; this.hit = null; this.rocks = null
     this.g = new THREE.Group(); this.glass = new THREE.Group(); scene.add(this.g); over.add(this.glass)
     this.hull(); this.fit(people); this.t = 0; this.blocks = []
   }
@@ -105,15 +106,17 @@ export class Boat {
     this.v = damp(this.v, target, k, dt); const acc = (this.v - pv) / Math.max(dt, 1e-3)
     const sp = Math.abs(this.v), turn = 1.05 * this.steer * smooth(.0, 3.5, sp) * lerp(1, .62, sp / 17) * (this.v < 0 ? -1 : 1) + this.steer * .35 * smooth(.1, 1, Math.abs(this.thr) + .5) * smooth(3, 0, sp)
     this.vh = damp(this.vh, turn, 3.2, dt); this.h -= this.vh * dt
-    const f = new THREE.Vector3(Math.sin(this.h), 0, Math.cos(this.h)); const nx = this.pos.x + f.x * this.v * dt, nz = this.pos.z + f.z * this.v * dt
+    const f = new THREE.Vector3(Math.sin(this.h), 0, Math.cos(this.h)); let nx = this.pos.x + f.x * this.v * dt, nz = this.pos.z + f.z * this.v * dt
+    if (this.frozen) { nx = this.pos.x; nz = this.pos.z; this.v = 0 }
     // shore + obstacle response
-    let px = nx, pz = nz; for (const o of [2.4, -2.2]) { const x = px + f.x * o, z = pz + f.z * o; if (height(x, z) > -.5) { const e = 3, gx = height(x + e, z) - height(x - e, z), gz = height(x, z + e) - height(x, z - e), l = Math.hypot(gx, gz) || 1; const push = Math.min(.25, (height(x, z) + .5) * .8 + .04); px -= gx / l * push; pz -= gz / l * push; if (sp > 2) fx?.bump(sp); this.v *= Math.exp(-dt * 5) } }
-    for (const b of this.blocks) for (const o of [1.8, 0, -1.8]) { const x = px + f.x * o, z = pz + f.z * o; const cx = clamp(x, b.x0, b.x1), cz = clamp(z, b.z0, b.z1), d = Math.hypot(x - cx, z - cz), r = 1.25; if (d < r) { if (d < .001) { px += 0; pz -= .2 } else { px += (x - cx) / d * (r - d); pz += (z - cz) / d * (r - d) } if (sp > 2) fx?.bump(sp * .7); this.v *= Math.exp(-dt * 6) } }
+    let px = nx, pz = nz; if (!this.frozen) for (const o of [2.4, -2.2]) { const x = px + f.x * o, z = pz + f.z * o; if (height(x, z) > -.5) { const e = 3, gx = height(x + e, z) - height(x - e, z), gz = height(x, z + e) - height(x, z - e), l = Math.hypot(gx, gz) || 1; if (o * this.v > 0 && this.v > 5.5 && (gx * f.x + gz * f.z) / l * this.v > 3.2) this.hit = { x, z, rock: false }; const push = Math.min(.25, (height(x, z) + .5) * .8 + .04); px -= gx / l * push; pz -= gz / l * push; if (sp > 2) fx?.bump(sp); this.v *= Math.exp(-dt * 5) } }
+    if (this.rocks && !this.frozen) for (const b of this.rocks(px, pz)) for (const o of [2.2, .6, -1.4]) { const x = px + f.x * o, z = pz + f.z * o, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), r = b.r + (o > 2 ? .45 : .95); if (d < r && d > .001) { if (this.v > 5.5 && -(dx * f.x + dz * f.z) / d * this.v > 3) this.hit = { x: b.x + dx / d * b.r, z: b.z + dz / d * b.r, rock: true }; px += dx / d * (r - d); pz += dz / d * (r - d); if (sp > 1.5) fx?.bump(sp * .7); this.v *= Math.exp(-dt * 7) } }
+    if (!this.frozen) for (const b of this.blocks) for (const o of [1.8, 0, -1.8]) { const x = px + f.x * o, z = pz + f.z * o; const cx = clamp(x, b.x0, b.x1), cz = clamp(z, b.z0, b.z1), d = Math.hypot(x - cx, z - cz), r = 1.25; if (d < r) { if (d < .001) { px += 0; pz -= .2 } else { px += (x - cx) / d * (r - d); pz += (z - cz) / d * (r - d) } if (sp > 2) fx?.bump(sp * .7); this.v *= Math.exp(-dt * 6) } }
     this.pos.x = px; this.pos.z = pz
     const plane = smooth(5, 11, sp), hump = smooth(1.5, 5, sp) * (1 - plane)
     this.pitch = damp(this.pitch, -(hump * .115 + plane * .045 + clamp(acc * .012, -.05, .06)), 2.6, dt); this.roll = damp(this.roll, this.vh * (.10 + plane * .20), 3, dt)
     const w = this.t, calm = .35 + sp * .05; const y = (Math.sin(w * 1.3) * .012 + Math.sin(w * 2.1 + 1) * .007) * 1.4 + plane * (.10 + Math.abs(Math.sin(w * 5.3)) * .014 * plane)
-    this.g.position.set(px, y, pz); this.g.rotation.set(this.pitch + Math.sin(w * .9) * .006 * calm + Math.sin(w * 7.1) * .004 * plane, this.h, this.roll + Math.sin(w * 1.1 + 2) * .010, 'YXZ'); this.g.updateMatrixWorld(true)
+    const W = swell(px, pz), A = this.ag; this.g.position.set(px, y + W.y + A * .24, pz); this.g.rotation.set(this.pitch + W.p(this.h) - A * .13 + Math.sin(w * .9) * .006 * calm + Math.sin(w * 7.1) * .004 * plane, this.h, this.roll + W.r(this.h) + this.agr * .16 + Math.sin(w * 1.1 + 2) * .010, 'YXZ'); this.g.updateMatrixWorld(true)
     this.glass.position.copy(this.g.position); this.glass.quaternion.copy(this.g.quaternion)
     this.wheel.rotation.z = this.steer * 1.9; this.motor.rotation.y = -this.steer * .45 * (this.v < -.2 ? -1 : 1); this.prop.rotation.z += dt * (6 + sp * 9) * Math.sign(this.thr || .001) * (Math.abs(this.thr) > .02 ? 1 : 0)
     // wake

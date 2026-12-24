@@ -134,6 +134,7 @@ export class World {
     const bl = [...ring(620, rocky), ...near(150, S.eagle, 1, eagle), ...near(90, S.island, .9, isle)]
     ;[1, 2, 3].forEach(k => this.scatter('boulder' + k, [[geom('boulder' + k), bm]], bl.filter((_, i) => i % 3 === k - 1), { range: 95, cap: 170, shadow: true, reflect: true }))
     bl.filter(b => b.s > 1 && b.y < -.6).forEach(b => this.structure.push({ x: b.x, z: b.z, r: b.s * 2, type: 'rock' }))
+    { const R0 = geom('boulder1').boundingBox, hx = Math.min(R0.max.x - R0.min.x, R0.max.z - R0.min.z) / 2, C = this.rockC = new Map(); for (const b of bl) if (b.y + b.s * R0.max.y * .75 > -.32 && height(b.x, b.z) < -.25) { const k = Math.floor(b.x / 8) + ',' + Math.floor(b.z / 8); if (!C.has(k)) C.set(k, []); C.get(k).push({ x: b.x, z: b.z, r: b.s * hx * .8 }) } }
     // logs + brush in the timber cove, a few elsewhere
     const lm = patch(new THREE.MeshLambertMaterial({ map: tex('log_c.jpg'), normalMap: tex('log_n.jpg', { srgb: false }) }), { key: 'log', f: 'diffuseColor.rgb*=2.2;if(vWP.y<0.)diffuseColor.rgb*=vec3(.75,.82,.60);' })
     const log = (x, z, h, sh) => { if (!dockClear(x, z) || h > -.3 || h < -5) return; const s = R.range(1.4, 3.1); const tilt = R() < .45 ? Math.min(.9, Math.atan2(-h + R.range(.1, 1), s * 1.6)) : R.range(-.1, .1); return { y: h + Math.abs(Math.sin(tilt)) * s * 1.5 + .1, s, rz: tilt } }
@@ -174,6 +175,9 @@ export class World {
     const fe = ring(1500, (x, z, h, sh) => sh < -3 && sh > -18 && cleared(x, z) > .8 && forestDensity(x, z) > .3 ? { y: h - .03, s: R.range(1, 2) } : null)
     ;['fernA', 'fernB'].forEach((n, k) => this.scatter(n, [[geom(n), fern]], fe.filter((_, i) => i % 2 === k), { range: 42, cap: 130 }))
   }
+
+  // rocks near the surface that a hull can hit
+  rocks(x, z) { const o = [], i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const c = this.rockC.get(a + ',' + b); if (c) o.push(...c) } return o }
 
   mirror(on) { this.impU.uNear.value = on ? 0 : this.NEAR }
 

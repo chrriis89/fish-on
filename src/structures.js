@@ -1,7 +1,8 @@
 // Docks, Sully's bait shop, the cabins.
 import * as THREE from 'three'
 import { Kit, at, wbox, rbox, loft } from './build.js'
-import { height, CABINS } from './lake.js'
+import { height, depth, CABINS, NOWAKE } from './lake.js'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasTex, rng, lerp } from './util.js'
 import { patch, U } from './env.js'
 const R = rng(31)
@@ -78,5 +79,9 @@ export function buildStructures(scene, boat) {
     const c = []; for (let a = 0; a <= 16; a++) { const t = a / 16 * 2 - 1, w = .42 * (1 - Math.pow(Math.abs(t), 2.4)), r = []; for (let b = 0; b <= 10; b++) { const s = b / 10 * Math.PI; r.push([-Math.cos(s) * w, -Math.sin(s) * .34 * (1 - Math.pow(Math.abs(t), 6)) + Math.pow(Math.abs(t), 4) * .16, t * 2.3]) } c.push(r) } const cg = loft(c); cg.computeVertexNormals(); const M = at(x + 1.5, height(x + 1.5, z + 3) + .42, z + 3, .1, 1.3, .15); k.add('gloss', cg, [0x9c2a18, 0x2d5a3a, 0x24506a][i], M); const ci = cg.clone(); ci.index.array.reverse(); ci.scale(.97, .95, .98); ci.computeVertexNormals(); k.add('wood', ci, 0xcaa878, M) })
   // navigation buoys
   for (const [x, z, c] of [[-20, 150, 0xc22d1c], [22, 150, 0x1f7a44], [-150, 40, 0xc22d1c], [165, 100, 0x1f7a44], [-110, -150, 0xd98b1f]]) { k.add('gloss', new THREE.CylinderGeometry(.18, .30, .9, 16), c, at(x, .35, z, .06, 0, .05)); k.add('gloss', new THREE.CylinderGeometry(.46, .46, .22, 20), 0xf1ece0, at(x, .02, z)); k.add('glow', new THREE.SphereGeometry(.07, 10, 8), c, at(x + .04, .86, z)) }
+  // no-wake buoys: white cans with the orange ring, spaced around each slow zone
+  { const gs = [], n0 = new THREE.CylinderGeometry(.27, .27, 1.15, 28, 1, true); for (const z of NOWAKE) { const n = Math.round(z.r / 4.2); for (let i = 0; i < n; i++) { const a = (i + .5) / n * 6.283, x = z.x + Math.sin(a) * z.r, q = z.z + Math.cos(a) * z.r; if (depth(x, q) < .9) continue; const M = at(x, .52, q, R.range(-.06, .06), Math.atan2(x - z.x, q - z.z) + Math.PI / 2, R.range(-.06, .06)); gs.push(n0.clone().applyMatrix4(M)); k.add('gloss', new THREE.SphereGeometry(.27, 24, 8, 0, 6.2832, 0, 1.571).scale(1, .35, 1), 0xf4f1e6, M.clone().multiply(at(0, .575, 0))); k.add('gloss', new THREE.TorusGeometry(.30, .10, 10, 28).rotateX(1.571), 0xf4f1e6, M.clone().multiply(at(0, -.50, 0))) } }
+    const t = canvasTex(1024, 512, (g, w, h) => { g.fillStyle = '#f6f3ea'; g.fillRect(0, 0, w, h); g.fillStyle = '#ee6a17'; g.fillRect(0, 26, w, 42); g.fillRect(0, h - 70, w, 42); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [256, 768]) { g.strokeStyle = '#ee6a17'; g.lineWidth = 24; g.beginPath(); g.ellipse(x, 196, 116, 104, 0, 0, 7); g.stroke(); g.fillStyle = '#15181a'; g.font = '700 84px "Barlow Condensed",sans-serif'; g.fillText('8', x, 176); g.font = '700 42px "Barlow Condensed",sans-serif'; g.fillText('MPH', x, 236); g.font = '700 96px "Barlow Condensed",sans-serif'; g.fillText('NO WAKE', x, 374) } })
+    const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ map: t, roughness: .4 })); m.castShadow = true; extra.add(m) }
   const g = k.group(); scene.add(g, extra); return { shopY: Y, FZ }
 }
