@@ -17,7 +17,7 @@ A 3D lake fishing game for phones and tablets. It runs in the browser: open the 
 | Fight | Lean the rod pad against the fish; pull it down when the fish jumps | A / D, S |
 | Map | Tap the round map | M |
 
-Keep the ring round the reel in the gold. Too tight and the line snaps, too loose and the fish throws the hook.
+Keep the needle on the balance meter in the gold by reeling at a steady pace. Too fast and the rod snaps, too slow and the fish shakes free.
 If fish follow but turn away, the message tells you why: switch lure, change depth, or change speed.
 
 ## Lake and ocean
