@@ -41,13 +41,23 @@ export const RODS = BIG ? O.RODS : [
   { id: 'r3', name: 'Sully Signature', price: 160, str: 1.8, max: 30, reel: 1.38, cast: 36, note: 'Built by Sully for monster pike, big catfish and Old Moses.' },
   { id: 'r4', name: 'Deep Water Winch', price: 320, str: 2.5, max: 140, reel: 1.6, cast: 34, note: 'Short, stout and geared low. Lifts sturgeon off the bottom.' },
 ]
-// sinkers: how far down each one can take a bait (metres), and how fast it falls
+// sinkers: all of them reach the bottom. rate is how fast they fall (m/s), and past max (metres) they slow by a third
 export const WEIGHTS = [
-  { id: 'w1', name: '1 oz sinker', short: '1 oz', price: 6, max: 10, rate: 1.7, note: 'Gets a bait down to 33 ft.' },
-  { id: 'w2', name: '8 oz sinker', short: '8 oz', price: 25, max: 30.5, rate: 3.2, note: 'Holds bottom down to 100 ft.' },
-  { id: 'w3', name: '3 lb deep-drop lead', short: '3 lb', price: 60, max: 95, rate: 6, note: 'Drops 300 ft, down where the giants live.' },
+  { id: 'w1', name: '1 oz sinker', short: '1 oz', price: 6, max: 10, rate: 2.4, note: 'Sinks to the bottom. Quick to 33 ft, slow after that.' },
+  { id: 'w2', name: '8 oz sinker', short: '8 oz', price: 25, max: 30.5, rate: 4.6, note: 'Sinks to the bottom. Quick to 100 ft.' },
+  { id: 'w3', name: '3 lb deep-drop lead', short: '3 lb', price: 60, max: 160, rate: 8, note: 'Plummets to the bottom, even 400 ft down where the squid live.' },
 ]
 export const WT = Object.fromEntries(WEIGHTS.map(w => [w.id, w]))
+// line: up is the heaviest fish it holds, min the smallest that isn't put off by it. Yours in every place, like sinkers.
+export const LINES = [
+  { id: 'l1', test: 10, name: '10 lb mono', price: 0, up: 15, min: 0, w: .8, c: 0xe8f4f4, note: 'Thin and hard to see. Panfish, bass and trout.' },
+  { id: 'l2', test: 40, name: '40 lb mono', price: 25, up: 50, min: 1, w: 1, c: 0xbfe6a0, note: 'For big pike and catfish, and reef fish.' },
+  { id: 'l3', test: 100, name: '100 lb braid', price: 80, up: 150, min: 6, w: 1.2, c: 0xf0d050, note: 'Holds sturgeon, grouper, sailfish and redtail catfish.' },
+  { id: 'l4', test: 300, name: '300 lb braid', price: 220, up: 520, min: 20, w: 1.5, c: 0xf08a3c, note: 'Tuna, marlin, arapaima and most giant squid.' },
+  { id: 'l5', test: 900, name: '900 lb steel cable', price: 550, up: 4200, min: 60, w: 1.9, c: 0xb8c2cc, note: 'Great whites and the biggest giant squid. Nothing breaks it.' },
+]
+export const LN = Object.fromEntries(LINES.map(l => [l.id, l]))
+export const LICENSE = 75, TAG = .35 // what a commercial license costs, and the share of its price a tagged fish pays
 export const SHALLOW = .9 // under 3 ft nothing bites
 export const UPGRADES = [
   { id: 'engine', name: '225 HP outboard', price: 250, note: 'A third more top speed.' },

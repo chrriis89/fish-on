@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { clamp, lerp, damp, smooth, wrapPi } from './util.js'
 import { depth, spotAt } from './lake.js'
-import { SPECIES, TK, RODS, WT, SHALLOW } from './species.js'
+import { SPECIES, TK, RODS, WT, LN, LINES, SHALLOW } from './species.js'
 import { lureModel, bobber, rodModel, ROD_LEN } from './lures.js'
 import { fishMesh, sizeUp } from './fish.js'
 import { SEA, BIG } from './place.js'
@@ -18,10 +18,12 @@ export class Fishing {
   get tk() { return TK[this.save.lure] }
   // the sinker on the line, if this lure can carry one
   get wt() { return this.tk.mode === 'top' ? null : WT[this.save.wt] || null }
+  get ln() { return LN[this.save.ln] || LINES[0] }
   get bobbing() { return this.tk.mode === 'bob' && !this.wt }
   // line out to the fish, counting how far down it is
   get far() { return Math.hypot(this.D, this.dp || 0) }
   equip() {
+    this.school.ln = this.ln; this.line.w = this.ln.w; this.line.c.set(this.ln.c)
     const tier = RODS.indexOf(this.rodD); if (this.tier !== tier) { if (this.rod) this.hold.remove(this.rod.g); this.rod = rodModel(this.boat.handGeo, this.boat.skin, tier); this.rod.g.visible = false; this.hold.add(this.rod.g); this.tier = tier }
     this.lureG.clear(); this.lureM = lureModel(this.save.lure); this.lureM.scale.setScalar(1.9); this.lureG.add(this.lureM); if (this.wt) { const k = this.save.wt === 'w3' ? 1.7 : this.save.wt === 'w2' ? 1.25 : .85; this.lead = lureModel(this.save.wt); this.lead.scale.setScalar(1.7); this.lead.position.set(0, .05 + .03 * k, .11); this.lureG.add(this.lead) } this.lureG.visible = this.state !== 'off'
   }
@@ -35,7 +37,7 @@ export class Fishing {
     this.from = this.rod.tip(new V()); this.to = new V(f.x + sx * d, 0, f.z + sz * d); this.ft = 0; this.fT = .55 + d * .026; this.state = 'fly'; this.sw = 1; sfx.cast(); haptic(1)
   }
   land() {
-    this.state = 'water'; this.lure.copy(this.to); this.lure.y = this.bobbing ? 0 : -.02; this.rest = 0; this.told = 0; this.fx.splash(this.to.x, this.to.z, this.tk.big ? .8 : .4); sfx.plop(this.tk.big ? 1.2 : .8); this.ot = 0; this.scan = .8; this.nib = 0; this.bite = 0; this.spd = 0
+    this.state = 'water'; this.lure.copy(this.to); this.lure.y = this.bobbing ? 0 : -.02; this.rest = 0; this.told = 0; this.onBot = false; this.fx.splash(this.to.x, this.to.z, this.tk.big ? .8 : .4); sfx.plop(this.tk.big ? 1.2 : .8); this.ot = 0; this.scan = .8; this.nib = 0; this.bite = 0; this.spd = 0
     for (const f of this.school.near(this.to.x, this.to.z, 1.4)) if (f.y > -1.6) { f.st = 'flee'; f.t = 1.2; f.fa = Math.atan2(f.x - this.to.x, f.z - this.to.z) }
   }
   swing() {
@@ -47,7 +49,7 @@ export class Fishing {
   hook(q) {
     const f = this.f, S = SPECIES[f.sp]; this.bite = 0; this.nib = 0; f.st = 'hooked'; this.perfect = q < .38; this.lb = this.school.weight(f)
     this.mesh = fishMesh(f.sp); const sc = f.m / .643 / S.l * (f.m > 1.2 ? 1 : 1.18) * sizeUp(f.m); this.mesh.scale.setScalar(sc); this.scene.add(this.mesh); this.state = 'fight'
-    this.F = BIG ? clamp(S.pull * (.40 + Math.sqrt(this.lb / this.rodD.max) * .72), .28, 1.6) : clamp(S.pull * (.34 + Math.sqrt(this.lb) * .33) / this.rodD.str, .26, 1.75); this.giant = BIG ? smooth(1, 3.4, f.m) : 0; this.dp = Math.max(0, -f.y); this.down = Math.round(this.dp * 3.28); this.wind = S.second || f.legend ? 1 : 0; this.big = Math.max(0, this.lb / this.rodD.max - 1.1); this.st = 1; this.T = .5; this.strain = 0; this.slack = 0; this.D = Math.max(4, Math.hypot(f.x - this.foot.x, f.z - this.foot.z)); this.a = Math.atan2(f.x - this.foot.x, f.z - this.foot.z); this.dir = Math.random() < .5 ? -1 : 1; this.mode = 'run'; this.mt = 1.8; this.fy = f.y; this.fh = this.a; this.jump = 0; this.ftm = 0; this.seen = false; this.ran = 0; this.lean = 0
+    this.F = BIG ? clamp(S.pull * (.40 + Math.sqrt(this.lb / this.rodD.max) * .72), .28, 1.6) : clamp(S.pull * (.34 + Math.sqrt(this.lb) * .33) / this.rodD.str, .26, 1.75); this.giant = BIG ? smooth(1, 3.4, f.m) : 0; this.dp = Math.max(0, -f.y); this.down = Math.round(this.dp * 3.28); this.wind = S.second || f.legend ? 1 : 0; this.weak = this.ln.up < this.rodD.max ? 'line' : 'rod'; this.big = Math.max(0, this.lb / Math.min(this.ln.up, this.rodD.max) - 1.1); this.inked = !S.squid; this.st = 1; this.T = .5; this.strain = 0; this.slack = 0; this.D = Math.max(4, Math.hypot(f.x - this.foot.x, f.z - this.foot.z)); this.a = Math.atan2(f.x - this.foot.x, f.z - this.foot.z); this.dir = Math.random() < .5 ? -1 : 1; this.mode = 'run'; this.mt = 1.8; this.fy = f.y; this.fh = this.a; this.jump = 0; this.ftm = 0; this.seen = false; this.ran = 0; this.lean = 0
     this.fx.splash(f.x, f.z, .8 + this.F * .5); sfx.splash(.8); haptic(3); this.ui.event(this.perfect ? 'Perfect hookset!' : 'Fish on!'); this.bob.visible = false
   }
   end(won, msg) {
@@ -77,13 +79,14 @@ export class Fishing {
     if (v > .02) { const d = this.dirToFoot(); L.addScaledVector(d, v * dt * (W ? lerp(.8, .22, clamp(-L.y / 6)) : 1)) }
     const dist = Math.hypot(L.x - this.foot.x, L.z - this.foot.z); if (dist < 1.9 && !this.bite && (!W || L.y > -1.5)) { this.toReady(); return }
     if (W) { // the lead takes it down; winding lifts it, resting lets it settle again
-      const to = -Math.min(W.max, bot - .12); if (v > .15) { L.y = Math.min(-.3, L.y + v * 1.1 * dt); this.rest = 1.8 } else if ((this.rest -= dt) <= 0) L.y = Math.max(to, L.y - W.rate * dt); L.y = Math.max(L.y, -bot + .12); this.ly = L.y
-      if (!this.told && L.y <= to + .3 && W.max < bot - 1) { this.told = 1; this.ui.toast(`Too deep for ${W.id === 'w2' ? 'an' : 'a'} ${W.short} sinker. It stops at ${Math.round(W.max * 3.28)} ft and the bottom is at ${Math.round(bot * 3.28)}. Tie on a heavier one.`, 6000) }
+      const to = -bot + .12; if (v > .15) { L.y = Math.min(-.3, L.y + v * 1.1 * dt); this.rest = 1.8 } else if ((this.rest -= dt) <= 0) L.y -= W.rate * (L.y < -W.max ? .7 : 1) * dt; L.y = Math.max(L.y, to); this.ly = L.y
+      const was = this.onBot; this.onBot = L.y <= to + .05; if (this.onBot && !was) { haptic(1); if (bot > 12 && !this.save.bot) { this.save.bot = 1; this.ui.toast(`On the bottom, ${Math.round(bot * 3.28)} ft down. Wait for a bite, or reel up a little and let it drop again.`, 5500) } }
     } else if (T.mode === 'bob') { this.ly = -Math.min(T.run, bot - .15); L.y = 0 } else if (T.mode === 'top') { L.y = .0; if (v > .5 && Math.random() < dt * 5) { this.fx.rip.drop(L.x, L.z, .16, -.07, .15); if (T.id.includes('pop') && Math.random() < .4) { sfx.plop(.4); this.fx.splash(L.x, L.z, .12) } } } else { const run = T.mode === 'bottom' ? bot - .06 - Math.min(.5, v * .28) : v > .25 ? Math.min(T.run, bot - .12) : Math.min(T.run * 1.5 + .6, bot - .08); const rate = T.mode === 'bottom' ? 1.1 : v > .25 ? 1.3 : .55; const y = -run; L.y += clamp(y - L.y, -rate * dt, 1.4 * dt) }
     const ld = bob ? -this.ly : -L.y; const lp = this.lp ||= new V(); lp.set(L.x, bob ? this.ly : L.y, L.z)
     if (bot < SHALLOW && !this.f) { if (!this.told) { this.told = 1; this.ui.toast('Too shallow here. Fish need at least 3 ft of water. Cast somewhere deeper.') } return }
+    const falling = W && !this.onBot && this.rest <= 0 && bot > 25; if (falling) this.ot = Math.min(this.ot, 6) // on a long drop, fish near the top let it go by
     if (!this.f) {
-      this.scan -= dt; if (this.scan <= 0) { this.scan = .3; let best = null, bs = 0; const R = this.ot > 5 ? 26 : 11; for (const f of this.school.near(L.x, L.z, R)) { if (f.st !== 'cruise' || f.cool > 0 || (T.min && this.school.weight(f) < T.min) || (f.legend && Math.random() > .06)) continue; const q = this.school.appeal(f, T.id, ld, v, this.tod, bot, W); const s = q.a * (1.15 - Math.hypot(f.x - L.x, f.z - L.z) / R * .7) * (.6 + Math.random() * .8); if (s > bs) { bs = s; best = f; this.q = q } } if (best && Math.random() < clamp(.16 + bs * .42) * (this.ot > 5 ? 1.25 : 1)) { this.f = best; best.st = 'follow'; best.t = 0; best.insp = .5 + Math.random() * 1.6 } else if (this.ot > 20) { this.ot = 7; this.ui.quiet() } }
+      this.scan -= dt; if (this.scan <= 0) { this.scan = .3; let best = null, bs = 0; const R = this.ot > 5 ? 26 : 11; for (const f of this.school.near(L.x, L.z, R)) { if (f.st !== 'cruise' || f.cool > 0 || (falling && !SPECIES[f.sp].deep && f.dep < bot - 8) || (T.min && this.school.weight(f) < T.min) || (f.legend && Math.random() > .06)) continue; const q = this.school.appeal(f, T.id, ld, v, this.tod, bot, W); const s = q.a * (1.15 - Math.hypot(f.x - L.x, f.z - L.z) / R * .7) * (.6 + Math.random() * .8); if (s > bs) { bs = s; best = f; this.q = q } } if (best && Math.random() < clamp(.16 + bs * .42) * (this.ot > 5 ? 1.25 : 1)) { this.f = best; best.st = 'follow'; best.t = 0; best.insp = .5 + Math.random() * 1.6 } else if (this.ot > 20) { this.ot = 7; this.ui.quiet() } }
     } else {
       const f = this.f, dx = lp.x - f.x, dz = lp.z - f.z, dy = Math.abs(lp.y - f.y), d = Math.hypot(dx, dz, dy > 1.2 ? dy : 0), hl = f.m * .55
       if (this.bite > 0) { this.bite -= dt; f.x = lp.x - Math.sin(f.h) * hl; f.z = lp.z - Math.cos(f.h) * hl; f.y = damp(f.y, lp.y - .25, 3, dt); f.h += Math.sin(this.ot * 9) * dt * 2; f.amp = .05; if (T.mode === 'bob') this.ly -= 0; if (Math.random() < dt * 6) this.fx.rip.drop(L.x, L.z, .22, -.07, .08); if (this.bite <= 0) { this.ui.toast('It let go. Tap SWING the moment it takes.'); this.ui.bite(false); sfx.lose(); if (T.live) this.useBait(); this.reject(null, true) } return }
@@ -110,7 +113,7 @@ export class Fishing {
     const soft = lerp(.62, 1, clamp(this.F / .9)), air = this.mode === 'jump' || this.ftm < 1.4
     this.strain = clamp(this.strain + (this.T > hi ? dt * soft * Math.min(.44, .20 + (this.T - hi) * 1.1) : -dt * .5)); this.slack = clamp(this.slack + (this.T < lo && !air ? dt * soft * (tired ? .6 : 1) * (.24 + (lo - this.T) * 1.0) : -dt * .6))
     { const bad = Math.max(this.strain, this.slack); if (bad > .35) { this.alarm = (this.alarm || 0) - dt; if (this.alarm <= 0) { this.alarm = lerp(.34, .10, bad); sfx.tick(); if (bad > .6) haptic(1) } } }
-    if (this.strain >= 1) { sfx.snap(); this.end(false, 'Too fast! The rod snapped'); this.ui.toast(!this.big ? 'Ease off the reel when the needle climbs right. Your spare tip is on, no charge.' : `That fish was too heavy for a ${this.rodD.max} lb rod. Bigger rods land bigger fish.`, 6500); return } if (this.slack >= 1) { this.end(false, 'Too slow! It shook the hook'); this.ui.toast('Keep winding so the needle stays out of the left side.', 6500); return }
+    if (this.strain >= 1) { sfx.snap(); this.end(false, `Too fast! The ${this.weak} snapped`); this.ui.toast(!this.big ? `Ease off the reel when the needle climbs right. Your ${this.weak === 'line' ? 'line is retied' : 'spare tip is on'}, no charge.` : this.weak === 'line' ? `That fish was too heavy for ${this.ln.test} lb line. Tie on a heavier one in the tackle box, or buy some at Sully's.` : `That fish was too heavy for a ${this.rodD.max} lb rod. Bigger rods land bigger fish.`, 6500); return } if (this.slack >= 1) { this.end(false, 'Too slow! It shook the hook'); this.ui.toast('Keep winding so the needle stays out of the left side.', 6500); return }
     const zone = this.T > lo && this.T < hi ? 1 : 0; this.zone = zone; if (!tired) this.st = Math.max(0, this.st - dt * (.022 + .058 * zone + (run ? .045 * Math.max(0, m) : 0) + (this.perfect ? .008 : 0)) / (.28 + this.F * 1.6) / (f.legend ? 1.6 : 1) / (1 + this.giant * .55))
     const out = run ? (1.0 + 2.0 * F) * (1 - .5 * Math.max(0, m)) * (1 - rr * .45) : this.mode === 'jump' ? .3 : 0; let dD = (out - (run ? v * .22 : v * lerp(1, .55, F * this.st))) * (BIG && run ? 1 + this.giant * .45 : 1) * dt
     if (this.dp > 1.2) { const b = depth(f.x, f.z) - .4; if (dD < 0) { this.dp += dD * (1.6 + this.dp / 22); dD *= .3 } else { this.dp += dD * .7; dD *= .5 } this.dp = clamp(this.dp, 0, Math.max(0, b)) } // hooked deep: it has to come up before it comes in
@@ -122,6 +125,7 @@ export class Fishing {
     const amp = tired ? .012 : this.mode === 'jump' ? .13 : run ? .07 : .045; M.userData.bend.x += dt * (tired ? 5 : this.mode === 'jump' ? 30 : run ? 22 : 13); M.userData.bend.y = damp(M.userData.bend.y, amp, 6, dt); M.userData.bend.z = Math.sin(this.ftm * 5) * (this.mode === 'jump' ? .9 : .2)
     M.position.set(x, this.fy + seaY(x, z), z); M.rotation.set(this.mode === 'jump' ? lerp(-1.0, .9, clamp(this.jT)) : 0, this.fh, tired ? damp(M.rotation.z, 1.25, 3, dt) : this.mode === 'jump' ? Math.sin(this.jT * 14) * .8 : Math.sin(this.ftm * 3) * .2, 'YXZ'); f.x = x; f.z = z; f.y = this.fy
     if (this.fy > -.4 && this.mode !== 'jump' && Math.random() < dt * (tired ? 1.2 : 7)) { this.fx.rip.drop(x, z, .28, -.08, .16); if (!tired && Math.random() < .3) { this.fx.splash(x, z, .25 + F * .2); if (Math.random() < .5) sfx.plop(.6) } }
+    if (!this.inked && this.dp < 6 && this.D < 34) { this.inked = true; this.ui.ink(); sfx.splash(1); this.fx.splash(x, z, 1.2) }
     if (this.D < 12 + f.m * 3 && !this.seen && this.fy > -1.2) { this.seen = true; this.ui.seen(f) }
     if (this.D < 2.5 + (f.m > 1.15 ? f.m * .3 : 0) && this.dp < 1.7) { if (this.st < .22) { this.useBaitIf(); this.end(true); return } else { this.mode = 'run'; this.mt = 1.8; this.D = 2.9 + (f.m > 1.15 ? f.m * .4 : 0); this.ui.event('It saw the boat!') ; this.fx.splash(x, z, 1) } }
     if (this.ftm > .5) { this.lure.set(x + Math.sin(this.fh) * f.m * .5, this.fy, z + Math.cos(this.fh) * f.m * .5) }

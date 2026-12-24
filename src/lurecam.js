@@ -4,7 +4,7 @@ import { U } from './env.js'
 import { FSQuad, FS_V } from './water.js'
 import { depth } from './lake.js'
 import { seaY } from './sea.js'
-import { clamp, damp } from './util.js'
+import { clamp, damp, smooth } from './util.js'
 export class LureCam {
   constructor(r) {
     this.r = r; this.rt = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 }); this.cam = new THREE.PerspectiveCamera(52, 1.6, .03, 60); this.cam.layers.enable(1); this.p = new THREE.Vector3(); this.t = new THREE.Vector3(); this.set = false; this.n = 0
@@ -20,7 +20,7 @@ export class LureCam {
     p.set(damp(p.x, x, e, dt), damp(p.y, y, e, dt), damp(p.z, z, e, dt)); t.set(damp(t.x, tx, e * 1.6, dt), damp(t.y, clamp(focus.y, -bot, .5) + sy, e * 1.6, dt), damp(t.z, tz, e * 1.6, dt)); this.on = true
     if (this.n++ % 2 === 0 || !dt) { // every other frame is plenty for a view this size
       this.cam.position.copy(p); this.cam.lookAt(t); this.cam.updateMatrixWorld(true); const off = []; for (const o of [world.impMesh, ...world.forest_, ...hide]) if (o && o.visible) { o.visible = false; off.push(o) }
-      const auto = this.r.shadowMap.needsUpdate; this.r.shadowMap.needsUpdate = false; U.uDeep.value = 1; this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, this.cam); U.uDeep.value = 0; this.r.shadowMap.needsUpdate = auto; for (const o of off) o.visible = true
+      const auto = this.r.shadowMap.needsUpdate; this.r.shadowMap.needsUpdate = false; U.uDeep.value = 1 + smooth(16, 85, -p.y); this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, this.cam); U.uDeep.value = 0; this.r.shadowMap.needsUpdate = auto; for (const o of off) o.visible = true
     }
     const r = this.r; r.setRenderTarget(null); this.q.m.material.uniforms.rad.value = rect.r; r.setViewport(rect.x, H - rect.y - h, w, h); this.q.render(r, null); r.setViewport(0, 0, W, H)
   }

@@ -25,17 +25,20 @@ export const U = {
   uClip: { value: 0 }, uCaus: { value: null }, uWindT: { value: 0 }, uAmbTop: { value: new THREE.Color() }, uDeep: { value: 0 },
 }
 const C = THREE.ShaderChunk
+// uDeep: 0 in the main view, 1 in the underwater one, rising to 2 where daylight runs out and only the camera's lamp is left
 export const HAZE = /* glsl */`
 uniform float uTime,uFogD,uMist,uClip,uDeep; uniform vec3 uSun,uSunCol,uFogA,uFogB,uAmbTop; uniform sampler2D uCaus;
 vec3 hazeCol(vec3 dir){float m=max(dot(dir,uSun),0.);return mix(uFogA,uFogB,pow(m,3.)*.75+pow(m,24.)*.25);}
 vec3 deepCol(vec3 d){float k=smoothstep(-.35,.75,d.y);return mix(${SEA ? 'vec3(.002,.030,.075),vec3(.05,.27,.38)' : AMZ ? 'vec3(.012,.026,.012),vec3(.125,.185,.085)' : 'vec3(.004,.030,.036),vec3(.05,.20,.20)'},k)*(.35+dot(uAmbTop+uSunCol*.10,vec3(.45)))+uSunCol*vec3(.05,.075,.05)*pow(max(dot(d,uSun),0.),5.);}
-vec3 applyHaze(vec3 c,vec3 wp){if(uDeep>.5){vec3 q=wp-cameraPosition;float e=length(q);float up=smoothstep(-.05,.12,wp.y);return mix(mix(c,deepCol(q/e),1.-exp(-e*${SEA ? 'vec3(.17,.075,.06)' : AMZ ? 'vec3(.17,.14,.24)' : 'vec3(.30,.15,.15)'})),deepCol(q/e),up*smoothstep(1.5,3.,e));}
+vec3 dusk(vec3 c){return c*mix(1.,.045,clamp(uDeep-1.,0.,1.));}
+vec3 applyHaze(vec3 c,vec3 wp){if(uDeep>.5){vec3 q=wp-cameraPosition;float e=length(q);float up=smoothstep(-.05,.12,wp.y);return mix(mix(c,dusk(deepCol(q/e)),1.-exp(-e*(1.-.62*clamp(uDeep-1.,0.,1.))*${SEA ? 'vec3(.17,.075,.06)' : AMZ ? 'vec3(.17,.14,.24)' : 'vec3(.30,.15,.15)'})),dusk(deepCol(q/e)),up*smoothstep(1.5,3.,e));}
  vec3 v=wp-cameraPosition;float d=length(v);v/=d;
  float low=exp(-max(wp.y,0.)*.16);float f=1.-exp(-d*uFogD*(.75+low*(.5+uMist*2.2)));return mix(c,hazeCol(v),clamp(f,0.,1.));}
 vec3 underwater(vec3 c,vec3 wp){float d=-wp.y;if(d<=0.)return c;vec2 q=wp.xz+uSun.xz*d*.6;
  float k=min(texture2D(uCaus,q*.13+vec2(uTime*.021,uTime*.013)).r,texture2D(uCaus,q*.171-vec2(uTime*.017,-uTime*.023)).r);k=k*k*3.6;
  float s=clamp(uSun.y*1.6+.25,0.,1.);
- return c*exp(-d*${SEA ? 'vec3(.12,.034,.022)' : AMZ ? 'vec3(.075,.062,.15)' : 'vec3(.17,.055,.05)'})*(.80+k*s*1.5*exp(-d*.11)*smoothstep(0.,.35,d));}
+ vec3 lamp=vec3(0.);if(uDeep>1.){float e=length(wp-cameraPosition);lamp=vec3(.27,.33,.31)*clamp(uDeep-1.,0.,1.)/(1.+e*e*.0035);}
+ return c*(lamp+exp(-d*${SEA ? 'vec3(.12,.034,.022)' : AMZ ? 'vec3(.075,.062,.15)' : 'vec3(.17,.055,.05)'})*(.80+k*s*1.5*exp(-d*.11)*smoothstep(0.,.35,d)));}
 `
 C.fog_pars_vertex = 'varying vec3 vWP;'
 C.fog_vertex = `vec4 wpF=vec4(transformed,1.);
@@ -78,7 +81,7 @@ export class Env {
       side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: this.skyU,
       vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}',
       fragmentShader: `varying vec3 d;uniform sampler2D tSky;uniform float uDisc;${HAZE}
-      void main(){vec3 n=normalize(d);if(uDeep>.5){vec3 c=deepCol(n);if(n.y>.02){vec2 q=n.xz/n.y;float r=texture2D(uCaus,q*.10+uTime*.02).r*texture2D(uCaus,q*.13-uTime*.017).r;c+=vec3(.5,.8,.7)*(uAmbTop+uSunCol*.2)*r*1.3*smoothstep(.02,.5,n.y);}gl_FragColor=vec4(c,1.);return;}float el=max(n.y,0.);float t=pow(asin(clamp(el,0.,1.))/1.5707963,1./1.7);
+      void main(){vec3 n=normalize(d);if(uDeep>.5){vec3 c=deepCol(n);if(n.y>.02){vec2 q=n.xz/n.y;float r=texture2D(uCaus,q*.10+uTime*.02).r*texture2D(uCaus,q*.13-uTime*.017).r;c+=vec3(.5,.8,.7)*(uAmbTop+uSunCol*.2)*r*1.3*smoothstep(.02,.5,n.y);}gl_FragColor=vec4(dusk(c),1.);return;}float el=max(n.y,0.);float t=pow(asin(clamp(el,0.,1.))/1.5707963,1./1.7);
        vec3 c=textureLod(tSky,vec2(atan(n.z,n.x)/6.2831853,clamp(t,.002,.998)),0.).rgb;c=c*c*6.;
        float m=max(dot(n,uSun),0.);float lum=dot(c,vec3(.3,.6,.1));
        c+=uSunCol*(smoothstep(.99985,.99993,m)*24.*uDisc+pow(m,900.)*1.6*uDisc+pow(m,60.)*.12);

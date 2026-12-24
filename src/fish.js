@@ -40,9 +40,10 @@ export function fishGeo(sp, lo) {
 const mc = {}
 export function fishMat(sp, inst) {
   const key = sp + !!inst; if (mc[key]) return mc[key]
-  const m = isSea(sp) ? new THREE.MeshStandardMaterial({ map: seaTex(sp), vertexColors: true, roughness: SPECIES[sp]?.shark ? .42 : .24, metalness: SPECIES[sp]?.shark ? 0 : .22, envMapIntensity: 1.15, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map: tex(`fish_${sp}.jpg`), normalMap: tex('fish_n.jpg', { srgb: false }), roughness: .34, metalness: .12, envMapIntensity: 1.1, side: THREE.DoubleSide })
+  const m = isSea(sp) ? new THREE.MeshStandardMaterial({ map: seaTex(sp), vertexColors: true, roughness: SPECIES[sp]?.shark ? .42 : SPECIES[sp]?.squid ? .34 : .24, metalness: SPECIES[sp]?.shark || SPECIES[sp]?.squid ? 0 : .22, envMapIntensity: 1.15, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map: tex(`fish_${sp}.jpg`), normalMap: tex('fish_n.jpg', { srgb: false }), roughness: .34, metalness: .12, envMapIntensity: 1.1, side: THREE.DoubleSide })
   const uni = { uBend: { value: new THREE.Vector4(0, .02, 0, 0) } } // phase, amplitude, turn
-  patch(m, { key: 'fish' + !!inst, uniforms: uni, vp: (inst ? 'attribute vec3 iS;' : 'uniform vec4 uBend;') + 'uniform float uTime;varying float vK;', v: `{vec3 sw=${inst ? 'iS' : 'uBend.xyz'};float t=clamp((.33-position.z)/.7,0.,1.3);float a=sw.y*(.12+t*t*1.15);transformed.x+=sin(sw.x-t*5.2)*a+sw.z*t*t*.20;vK=position.y;}`, fp: 'varying float vK;', fe: 'outgoingLight+=diffuseColor.rgb*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.)*.10;' })
+  const sq = SPECIES[sp]?.squid // a squid's arms lead and stream, and its mantle pulses
+  patch(m, { key: 'fish' + !!inst + (sq ? 'sq' : ''), uniforms: uni, vp: (inst ? 'attribute vec3 iS;' : 'uniform vec4 uBend;') + 'uniform float uTime;varying float vK;', v: `{vec3 sw=${inst ? 'iS' : 'uBend.xyz'};float t=${sq ? 'clamp((position.z+.02)/.42,0.,1.)' : 'clamp((.33-position.z)/.7,0.,1.3)'};${sq ? 'transformed.y+=sin(sw.x*.6-t*4.+position.x*30.)*t*t*(.012+sw.y*.3);transformed.xy*=1.+sin(sw.x*.45)*.045*smoothstep(-.06,-.12,position.z);' : ''}float a=sw.y*(.12+t*t*1.15);transformed.x+=sin(sw.x-t*5.2)*a+sw.z*t*t*.20;vK=position.y;}`, fp: 'varying float vK;', fe: 'outgoingLight+=diffuseColor.rgb*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.)*.10;' })
   m.userData.bend = uni.uBend.value; return mc[key] = m
 }
 export function fishMesh(sp) { const m = new THREE.Mesh(fishGeo(sp), fishMat(sp).clone()); const src = fishMat(sp); const uni = { value: new THREE.Vector4(0, .02, 0, 0) }; m.material.onBeforeCompile = sh => { src.onBeforeCompile(sh); sh.uniforms.uBend = uni }; m.material.customProgramCacheKey = src.customProgramCacheKey; m.userData.bend = uni.value; m.castShadow = true
@@ -66,15 +67,16 @@ export class School {
   rove(x, z, id, wt, boat) {
     const d = depth(x, z), T = TK[id], W = WT[wt], sp = spotAt(x, z); if (d < SHALLOW) return 'shallow'
     if (SEA && !sp && d > 48 && (!W || T.mode === 'top')) return 'deep' // blue water between the marks: whatever lives here is far below
-    const reach = T.mode === 'top' ? .5 : W ? Math.min(W.max, d) : T.mode === 'bottom' ? d : T.run
+    const reach = T.mode === 'top' ? .5 : W ? d : T.mode === 'bottom' ? d : T.run
     const near = this.near(x, z, 15).filter(f => this.appeal(f, id, clamp(reach, Math.min(f.dep, d) - 2, f.dep + 2), .6, 'day', d, W).a > .35 && f.st !== 'hooked' && Math.abs(Math.min(f.dep, d) - reach) < 5 + (W ? reach * .4 : 0)).length
     let want = 6 - near; if (want <= 0) return ''
-    const kinds = []; let sum = 0; for (const k in SPECIES) { const S = SPECIES[k]; if (S.depth[0] > d - .1 || (S.deep && reach < S.depth[0] - 3)) continue; const w = ((sp && S.spots[sp.type] || 0) * .8 + (S.spots.open ?? .25) + .15) * S.rarity * (.12 + (T.aff[k] || 0)) * (W && reach > 7 ? S.deep ? 3 : S.depth[1] < reach - 6 ? .05 : 1 : 1) * ((S.shark || S.second) && !S.deep && !sp ? .25 : 1); kinds.push([k, w]); sum += w }
+    const kinds = []; let sum = 0; for (const k in SPECIES) { const S = SPECIES[k]; if (S.squid && this.rovers.filter(f => f.sp === k && !f.gone && Math.hypot(f.x - x, f.z - z) < 30).length > 1) continue; if (S.depth[0] > d - .1 || (S.deep && reach < S.depth[0] - 3)) continue; const w = ((sp && S.spots[sp.type] || 0) * .8 + (S.spots.open ?? .25) + .15) * S.rarity * (.12 + (T.aff[k] || 0)) * (W && reach > 7 ? S.depth[1] < reach - 6 ? .05 : S.deep ? 3 : 1 : 1) * ((S.shark || S.second) && !S.deep && !sp ? .25 : 1); kinds.push([k, w]); sum += w }
     if (!sum) return ''
     for (const f of this.rovers) {
       if (want <= 0) break; if (f.st === 'hooked' || f.rest > 0 || (!f.gone && Math.hypot(f.x - x, f.z - z) < 30)) continue
       let X, Z, g = 0; do { const a = Math.random() * 6.283, r = 7 + Math.random() * 8; X = x + Math.cos(a) * r; Z = z + Math.sin(a) * r } while (g++ < 12 && (depth(X, Z) < SHALLOW || Math.hypot(X - boat.pos.x, Z - boat.pos.z) < 5)); if (g > 12) continue
-      let q = Math.random() * sum, k = kinds[0][0]; for (const [a, w] of kinds) { q -= w; if (q <= 0) { k = a; break } } const S = SPECIES[k], D = depth(X, Z)
+      if (!kinds.length) break; let q = Math.random() * sum, k = kinds[0][0]; for (const [a, w] of kinds) { q -= w; if (q <= 0) { k = a; break } } const S = SPECIES[k], D = depth(X, Z)
+      if (S.squid) { const i = kinds.findIndex(q => q[0] === k); sum -= kinds[i][1]; kinds.splice(i, 1); if (!kinds.length) want = 0 } // one at a time
       Object.assign(f, { sp: k, hx: X, hz: Z, x: X, z: Z, len: lerp(S.len[0], S.len[1], Math.pow(Math.random(), 2.1)), gone: 0, st: 'cruise', tgt: null, cool: 0, mood: lerp(.8, 1.25, Math.random()), spot: sp?.id || null, h: Math.random() * 6.28, v: .2, pit: 0 }); f.m = f.len * .0254; f.dep = W && reach > 7 ? clamp(reach - Math.random() * 3.5, S.depth[0], S.depth[1]) : clamp(lerp(S.depth[0], Math.min(S.depth[1], Math.max(S.depth[0], reach + 3)), Math.random()), .4, 99); f.y = -Math.min(f.dep, D - .25); want--
     }
     return ''
@@ -105,7 +107,7 @@ export class School {
     const dz = T.mode === 'top' ? Math.max(0, f.dep - 2.6) : Math.abs(lureDepth - Math.min(f.dep, bottom)); const far = 2.65 + (W ? lureDepth * .12 : 0), dk = Math.exp(-dz * dz / (far * far)); if (dk < .5) why.push(lureDepth < f.dep ? 'deeper' : 'shallower'); a *= S.deep || dz > 12 ? dk : .25 + .75 * dk
     const low = tod !== 'day'; if (T.low) a *= low ? 1.25 : .7; if (S.low) a *= low ? 1.2 : .75; if (f.sp === 'largemouth' && low) a *= 1.1
     if (mode === 'swim') a *= speed > .35 ? (speed > 3.6 ? .75 : 1.1) : .45; if (mode === 'swim' && speed <= .35) why.push('faster'); if ((mode === 'bottom' || mode === 'sunk') && speed > 2.2) { a *= .5; why.push('slower') }
-    if (T.big) a *= f.len > 18 ? 1.3 : .35; const lb = this.weight(f); if (T.up && lb > T.up) { a *= Math.max(.03, Math.pow(T.up / lb, 2.2)); why.unshift('bigger') } if (f.legend) a *= LEGEND.on.includes(id) ? .42 : .04
+    if (T.big) a *= f.len > 18 ? 1.3 : .35; const lb = this.weight(f); if (T.up && lb > T.up) { a *= Math.max(.03, Math.pow(T.up / lb, 2.2)); why.unshift('bigger') } if (this.ln && lb < this.ln.min) { a *= .55; why.push('line') } if (f.legend) a *= LEGEND.on.includes(id) ? .42 : .04
     return { a: a * f.mood, why: why[0] || 'mood' }
   }
 }

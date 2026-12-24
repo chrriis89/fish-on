@@ -15,7 +15,7 @@ import { LureCam } from './lurecam.js'
 import { FX, Line } from './fx.js'
 import { Fishing } from './fishing.js'
 import { UI } from './ui.js'
-import { TACKLE, WEIGHTS, JOBS, START_CASH, SHALLOW, AMAZON_AT } from './species.js'
+import { TACKLE, WEIGHTS, LINES, LN, JOBS, START_CASH, SHALLOW, AMAZON_AT } from './species.js'
 import { lureModel } from './lures.js'
 import { engine, dragSound, sfx, mute, suspend, initAudio } from './audio.js'
 import { height, depth } from './lake.js'
@@ -32,11 +32,19 @@ let at = 4; const grow = v => { at = Math.max(at, v); bar.style.width = at + '%'
 const stage = (t, v) => { loadEl.querySelector('p').textContent = t; grow(v); return new Promise(r => setTimeout(r, 30)) }
 const fail = m => { loadEl.querySelector('p').textContent = m }
 const clone = o => JSON.parse(JSON.stringify(o)) // structuredClone needs iOS 15.4
-const fresh = { cash: START_CASH, bait: { worm: 20 }, lures: ['spinner'], lure: 'worm', rods: ['r1'], rod: 'r1', up: [], paint: 'ember', well: [], book: {}, job: 0, jobN: 0, seen: {}, q: null, wts: ['w1'], wt: null }
-let save = clone(fresh); Object.assign(save, readSave() || {})
+const fresh = { cash: START_CASH, bait: { worm: 20 }, lures: ['spinner'], lure: 'worm', rods: ['r1'], rod: 'r1', up: [], paint: 'ember', well: [], book: {}, job: 0, jobN: 0, seen: {}, q: null, wts: ['w1'], wt: null, lines: ['l1'], ln: 'l1', lic: 0 }
+const old = readSave(); let save = clone(fresh); Object.assign(save, old || {})
+// games saved before line was sold separately: string up every rod they own, so nothing they bought stops working
+if (old && !old.lines) {
+  const need = { r3: 1, o1: 1, a1: 1, r4: 2, o2: 2, a2: 2, o3: 3, a3: 3, o4: 4, a4: 4 }, best = g => Math.max(0, ...(g.rods || []).map(id => need[id] || 0)); let top = best(save); save.ln = LINES[top].id
+  for (const g of Object.values(save.gear || {})) { const k = best(g); g.ln = LINES[k].id; top = Math.max(top, k) } save.lines = LINES.slice(0, top + 1).map(l => l.id)
+}
 // each place keeps its own tackle, rods and jobs; cash, fish and the boat come along
-const GEAR = ['bait', 'lures', 'lure', 'rods', 'rod', 'job', 'jobN'], KIT = { lake: fresh, ocean: { bait: { shrimp: 12 }, lures: ['feather'], lure: 'shrimp', rods: ['o1'], rod: 'o1', job: 0, jobN: 0 }, amazon: { bait: { meat: 12 }, lures: ['prop'], lure: 'meat', rods: ['a1'], rod: 'a1', job: 0, jobN: 0 } }
+const GEAR = ['bait', 'lures', 'lure', 'rods', 'rod', 'job', 'jobN', 'ln'], KIT = { lake: fresh, ocean: { bait: { shrimp: 12 }, lures: ['feather'], lure: 'shrimp', rods: ['o1'], rod: 'o1', job: 0, jobN: 0, ln: 'l2' }, amazon: { bait: { meat: 12 }, lures: ['prop'], lure: 'meat', rods: ['a1'], rod: 'a1', job: 0, jobN: 0, ln: 'l2' } }
 if ((save.at || 'lake') !== PLACE) { const other = save.gear?.[PLACE] || clone(KIT[PLACE]), mine = {}; for (const k of GEAR) { mine[k] = save[k]; save[k] = other[k] } save.gear = { ...save.gear, [save.at || 'lake']: mine }; save.at = PLACE }
+// the loaner rods away from the lake come strung with 40 lb line
+if (PLACE !== 'lake' && !save.lines.includes('l2')) save.lines.push('l2')
+if (!LN[save.ln]) save.ln = 'l1'
 const persist = () => writeSave(save)
 // earlier versions held fish until they were sold at the shop; pay those out
 const owed = (save.well || []).reduce((a, f) => a + f.pay, 0), owedN = (save.well || []).length; if (owedN) { save.cash += owed; save.well = []; persist() }

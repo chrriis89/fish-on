@@ -30,14 +30,15 @@ export function seaGeo(sp, lo) {
   const key = sp + !!lo; if (mc[key]) return mc[key]
   const S = SHAPE[sp], P = S.p, end = P[P.length - 1][0], N = lo ? 18 : 52, Q = lo ? 12 : 30, rings = [], parts = []
   const top = t => at(P, t, 1) * L, bot = t => -at(P, t, 2) * L, wid = t => at(P, t, 3) * L
-  for (let i = 0; i <= N; i++) { const t = Math.max(.0005, end * Math.pow(i / N, 1.25)), r = [], y1 = top(t), y0 = bot(t), w = wid(t); for (let j = 0; j <= Q; j++) { const a = -Math.PI / 2 - j / Q * 6.2832, c = Math.cos(a), s = Math.sin(a), e = S.shark ? .92 : .86; r.push([Math.sign(c) * Math.pow(Math.abs(c), e) * w, Math.sign(s) * Math.pow(Math.abs(s), e) * (s > 0 ? y1 : -y0), Z(t)]) } rings.push(r) }
+  for (let i = 0; i <= N; i++) { const t = S.squid ? lerp(P[0][0], end, i / N) : Math.max(.0005, end * Math.pow(i / N, 1.25)), r = [], y1 = top(t), y0 = bot(t), w = wid(t); for (let j = 0; j <= Q; j++) { const a = -Math.PI / 2 - j / Q * 6.2832, c = Math.cos(a), s = Math.sin(a), e = S.shark ? .92 : .86; r.push([Math.sign(c) * Math.pow(Math.abs(c), e) * w, Math.sign(s) * Math.pow(Math.abs(s), e) * (s > 0 ? y1 : -y0), Z(t)]) } rings.push(r) }
   const b = loft(rings, true, [0, 0, 0]), u = b.attributes.uv, p = b.attributes.position; for (let i = 0; i < u.count; i++) { const j = i % (Q + 1), k = 1 - Math.abs(2 * j / Q - 1); u.setXY(i, (.3215 - p.getZ(i)) / L, .2525 + .745 * k) } parts.push(paint(b, 0xffffff))
   const f = (le, te, n, th, c = S.fin, tip) => parts.push(fin(le, te, n, th, c, tip, lo)), X = [1, 0, 0]
   // point on the body: k 1 = back, -1 = belly
   const by = (t, k, sink = .8) => k > 0 ? top(t) * sink : bot(t) * sink
   const mid = (t0, t1, h, k, rake, col, tip, th = .0045, curve = .5) => { const y0 = by(t0, k), y1 = by(t1, k), H = h * L * k; f([[0, y0, Z(t0)], [0, y0 + H * curve, Z(t0 + rake * .35)], [0, y0 + H, Z(t0 + rake)]], [[0, y1, Z(t1)], [0, y1 + H * .25, Z(lerp(t1, t0 + rake, .55))], [0, y0 + H, Z(t0 + rake + .008)]], X, th, col, tip) }
   const side = (t0, t1, y, span, drop, rake, col, tip, th = .0045) => { for (const s of [-1, 1]) { const w0 = wid(t0) * .82, w1 = wid(t1) * .82, W = span * L; f([[s * w0, y * L, Z(t0)], [s * (w0 + W * .55), y * L - drop * L * .35, Z(t0 + rake * .30)], [s * (w0 + W), y * L - drop * L, Z(t0 + rake)]], [[s * w1, y * L, Z(t1)], [s * (w1 + W * .28), y * L - drop * L * .3, Z(lerp(t1, t0 + rake, .5))], [s * (w0 + W), y * L - drop * L, Z(t0 + rake + .008)]], [0, 1, 0], th, col, tip) } }
-  if (S.dolphin) {
+  if (S.squid) S.squid({ f, parts, loft, paint, wid, Z, L, lo, ballAt, sphere: (x, y, z, r, c) => { const g = new THREE.SphereGeometry(r, 6, 4); g.translate(x, y, z); const u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, .5, .02); return paint(g, c) } })
+  else if (S.dolphin) {
     const c = parts[0].attributes.color, q = new THREE.Color(), k0 = new THREE.Color(0x46535f), k1 = new THREE.Color(0x8d9aa4), k2 = new THREE.Color(0xe6e6e0); for (let i = 0; i < c.count; i++) { const v = (u.getY(i) - .2525) / .745; q.copy(k2).lerp(k1, smooth(.22, .34, v)).lerp(k0, smooth(.52, .66, v)); c.setXYZ(i, q.r, q.g, q.b) }
     mid(.42, .56, .105, 1, .135, S.fin, undefined, .006, .5); side(.24, .315, -.035, .12, .075, .13, S.fin); for (const s of [-1, 1]) { f([[0, .002, Z(.88)], [s * .06, .002, Z(.915)], [s * .092, .002, Z(.985)]], [[0, .002, Z(.955)], [s * .045, .002, Z(.965)], [s * .092, .002, Z(.992)]], [0, 1, 0], .004); parts.push(ballAt(s * wid(.13) * .94, .004, Z(.13), .0042, 0x08090a)) }
   } else if (S.shark) {

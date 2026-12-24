@@ -25,6 +25,7 @@ const SEA_SPOTS = [
   { id: 'weed', name: 'The Weed Line', x: -230, z: -215, r: 66, type: 'weedline', tip: 'Mahi hide under the floating weed. Sailfish patrol outside it.' },
   { id: 'drop', name: 'The Drop-Off', x: 50, z: -225, r: 66, type: 'drop', tip: 'The floor falls away here. Tuna, mahi and sailfish.' },
   { id: 'canyon', name: 'Blue Canyon', x: -60, z: -400, r: 90, type: 'canyon', tip: 'Two hundred and fifty feet of blue. Marlin and giant tuna.' },
+  { id: 'trench', name: 'Kraken Trench', x: -300, z: -400, r: 66, type: 'trench', tip: 'More than four hundred feet, and black at the bottom. Send a sinker down for giant squid.' },
   { id: 'bank', name: 'Shark Bank', x: 170, z: -345, r: 78, type: 'bank', tip: 'Hammerheads and great whites. Bring your biggest rod.' },
   { id: 'shop', name: "Sully's Harbor", x: 0, z: 252, r: 26, type: 'shop', tip: 'Bait, big rods and a place to sell the catch.' },
 ]
@@ -58,7 +59,7 @@ function seaH(x, z) {
     let D = 7 * (1 - Math.exp(-s / 52)) + 5 * smooth(60, 230, s)
     if (jd < 30) D = Math.max(D, 5 * (1 - Math.exp(-jd / 7)))
     D = lerp(D, 3.7 + fbm(x * .05, z * .05, 3) * 2.2, .92 * smooth(92, 42, Math.hypot(x - 185, z + 55)))
-    const k = smooth(-150, -290, z + fbm(x * .01, z * .01, 3) * 80); D += k * 44 + 26 * smooth(120, 20, Math.hypot(x + 60, z + 400))
+    const k = smooth(-150, -290, z + fbm(x * .01, z * .01, 3) * 80); D += k * 44 + 26 * smooth(120, 20, Math.hypot(x + 60, z + 400)) + 84 * smooth(92, 26, Math.hypot(x + 300, z + 400))
     D = lerp(D, 8 + fbm(x * .04, z * .04, 3) * 4, smooth(100, 26, Math.hypot(x - 170, z + 345)))
     D += fbm(x * .03, z * .03, 3) * 2 * smooth(8, 60, s) + fbm(x * .16, z * .16, 2) * .25 * smooth(2, 12, s)
     return -Math.max(D, Math.min(s * .08, .6)) - .02

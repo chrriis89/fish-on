@@ -22,16 +22,20 @@ If fish follow but turn away, the message tells you why: switch lure, change dep
 
 ## Lake, ocean and Amazon
 
-You start with $10 on the lake. Money comes only from catching fish: a fish you keep is sold on the spot, a released fish pays a smaller tag reward, and catch jobs pay a bonus. Speeding in a no-wake zone costs $10 and running aground costs $20.
+You start with $10 on the lake. Money comes only from catching fish. At first you can only tag and release, which pays a small reward, and catch jobs pay a bonus. Save up $75 for a **commercial fishing license** at Sully's and every catch gets a Keep and sell button that pays about three times as much, in all three places. Sharks are always tagged and released, for a full research bounty. Speeding in a no-wake zone costs $10 and running aground costs $20.
 
 - The **ocean** opens for good the first time you hold $100.
 - The **Amazon River** opens for good once you have caught an ocean fish and hold $200 while on the ocean.
 
-Each place has its own bait, lures, rods and jobs; cash, sinkers, boat upgrades and the fish book are shared. The place is picked at load time in `src/place.js`, so only that place is built.
+Each place has its own bait, lures, rods and jobs; cash, the license, line, sinkers, boat upgrades and the fish book are shared. The place is picked at load time in `src/place.js`, so only that place is built.
 
 ## Where fish bite
 
-Fish bite anywhere that is at least 3 ft deep. The gold rings are simply the best spots. Deep water needs a sinker, chosen at the top of the tackle box: 1 oz reaches 33 ft and is free, 8 oz reaches 100 ft, and the 3 lb lead reaches the bottom of Blue Canyon. If the water is too shallow, or too deep for your sinker, the game says so. Some fish, such as lake trout, sturgeon, golden tilefish, swordfish and sixgill sharks, live only down deep.
+Fish bite anywhere that is at least 3 ft deep. The gold rings are simply the best spots. Any sinker, chosen at the top of the tackle box, takes your bait all the way to the bottom: 1 oz is free and slow, 8 oz is quick to 100 ft, and the 3 lb lead drops like a stone. Some fish, such as lake trout, sturgeon, golden tilefish, swordfish and sixgill sharks, live only down deep. **Giant squid** live in Kraken Trench, 460 ft down in the ocean's north-west corner.
+
+## Line
+
+Line comes in 10, 40, 100, 300 and 900 lb test and is changed in the tackle box. A fish much heavier than your line, or your rod, will snap it. Small fish are put off by heavy line, so lighter is better for them.
 
 ## Run it
 
