@@ -1,4 +1,4 @@
-import '@fontsource/barlow/500.css'; import '@fontsource/barlow/600.css'; import '@fontsource/barlow-condensed/600.css'; import '@fontsource/barlow-condensed/700.css'; import '@fontsource/oleo-script-swash-caps/700.css'
+import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow-condensed/latin-600.css'; import '@fontsource/barlow-condensed/latin-700.css'; import '@fontsource/oleo-script-swash-caps/latin-700.css'
 import './style.css'
 import * as THREE from 'three'
 import { texturesReady, progress, clamp, lerp, damp, wrapPi } from './util.js'
