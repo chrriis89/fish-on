@@ -34,6 +34,8 @@ let save = structuredClone(fresh); Object.assign(save, readSave() || {})
 const GEAR = ['bait', 'lures', 'lure', 'rods', 'rod', 'job', 'jobN'], KIT = { lake: fresh, ocean: { bait: { shrimp: 12 }, lures: ['feather'], lure: 'shrimp', rods: ['o1'], rod: 'o1', job: 0, jobN: 0 } }
 if ((save.at || 'lake') !== PLACE) { const other = save.gear?.[PLACE] || structuredClone(KIT[PLACE]), mine = {}; for (const k of GEAR) { mine[k] = save[k]; save[k] = other[k] } save.gear = { ...save.gear, [save.at || 'lake']: mine }; save.at = PLACE }
 const persist = () => writeSave(save)
+// earlier versions held fish until they were sold at the shop; pay those out
+const owed = (save.well || []).reduce((a, f) => a + f.pay, 0), owedN = (save.well || []).length; if (owedN) { save.cash += owed; save.well = []; persist() }
 
 async function start() {
   const canvas = document.getElementById('gl'); const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false
@@ -72,7 +74,7 @@ async function start() {
   const title = document.createElement('div'); title.id = 'title'; title.innerHTML = `<div class="logo">Fish On!</div><div class="bot"><div class="times">${Object.entries(PRESETS).map(([k, p]) => `<button data-k="${k}" class="${k === tod ? 'act' : ''}">${p.label}<span>${p.clock}</span></button>`).join('')}</div><div class="water"><button class="${SEA ? '' : 'act'}">Lake<span>${SEA ? 'bass, pike, trout' : 'you are here'}</span></button><button class="${SEA ? 'act' : ''}" ${SEA || save.sea ? '' : 'disabled'}>Ocean<span>${SEA ? 'you are here' : save.sea ? 'marlin, tuna, sharks' : `opens at $${OCEAN_AT}`}</span></button></div><button id="play">Go fishing</button></div>`
   root.insertBefore(title, loadEl); title.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { initAudio(); title.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('act', x === b)); await on.time(b.dataset.k); root.append(title) })
   title.querySelectorAll('.water button').forEach((b, i) => { b.onclick = () => { if (SEA !== !!i) { on.travel(i ? 'ocean' : 'lake'); save.go = 0; persist() } } })
-  title.querySelector('#play').onclick = () => { initAudio(); title.style.opacity = 0; title.style.pointerEvents = 'none'; setTimeout(() => title.remove(), 700); hud.h.hidden = false; hud.mode = 'drive'; chase.yaw = boat.h; hud.refresh(); setTimeout(() => hud.coach('drive'), 1200); const j = JOBS[save.job]; if (j) setTimeout(() => { if (hud.mode === 'drive' && !hud.sheet) hud.toast(`Sully's job board: ${j.t}. Pays $${j.pay}.`, 6000) }, 7600) }
+  title.querySelector('#play').onclick = () => { initAudio(); title.style.opacity = 0; title.style.pointerEvents = 'none'; setTimeout(() => title.remove(), 700); hud.h.hidden = false; hud.mode = 'drive'; chase.yaw = boat.h; hud.refresh(); setTimeout(() => hud.coach('drive'), 1200); if (owedN) setTimeout(() => { hud.earned(owed); hud.toast(`Sully paid you $${owed} for the ${owedN} fish in your livewell. From now on you get paid as soon as you catch one.`, 7000) }, 900); const j = JOBS[save.job]; if (j) setTimeout(() => { if (hud.mode === 'drive' && !hud.sheet) hud.toast(`Sully's job board: ${j.t}. Pays $${j.pay}.`, 6000) }, 7600) }
 
   // glide between camera setups instead of cutting
   const cut = { m: 'title', t: 1, p: new THREE.Vector3(), q: new THREE.Quaternion(), lp: new THREE.Vector3(), lq: new THREE.Quaternion() }

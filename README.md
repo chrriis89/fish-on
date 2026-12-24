@@ -22,7 +22,7 @@ If fish follow but turn away, the message tells you why: switch lure, change dep
 
 ## Lake and ocean
 
-You start with $10 on the lake. Money comes only from catching fish: sell them, release them for a tag reward, or finish catch jobs. Speeding in a no-wake zone costs $10 and running aground costs $20. The ocean opens for good the first time you hold $100. Each place has its own bait, lures, rods and jobs; cash, boat upgrades and the fish book are shared. The place is picked at load time in `src/place.js`, so only that place is built and downloaded.
+You start with $10 on the lake. Money comes only from catching fish: a fish you keep is sold on the spot, a released fish pays a smaller tag reward, and catch jobs pay a bonus. Speeding in a no-wake zone costs $10 and running aground costs $20. The ocean opens for good the first time you hold $100. Each place has its own bait, lures, rods and jobs; cash, boat upgrades and the fish book are shared. The place is picked at load time in `src/place.js`, so only that place is built and downloaded.
 
 ## Run it
 

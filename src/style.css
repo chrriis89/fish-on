@@ -72,3 +72,4 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 #pace .ends{display:flex;justify-content:space-between;font:600 15px/1 "Barlow Condensed";text-shadow:0 1px 6px rgba(0,0,0,.9)}
 @media (orientation:portrait) and (max-width:600px){#pace{left:22px;right:22px;bottom:calc(212px + var(--sb))}}
 @media (min-width:760px) and (min-height:700px){#pace{left:22px;right:22px;bottom:calc(262px + var(--sb));max-width:480px}}
+#well.up{color:#a9f0a0;font-size:21px;animation:earn .5s both}@keyframes earn{from{opacity:0;transform:translateY(12px) scale(1.4)}}
