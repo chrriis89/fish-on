@@ -28,11 +28,12 @@ const root = document.getElementById('ui'), dev = new URLSearchParams(location.s
 root.innerHTML = `<div id="load"><div class="logo">Fish On!</div><div class="bar"><i></i></div><p>${SEA ? 'Heading offshore' : 'Filling the lake'}</p></div>`
 const loadEl = document.getElementById('load'), bar = loadEl.querySelector('i'); progress.cb = (a, b) => { bar.style.width = 10 + 80 * a / b + '%' }
 const fail = m => { loadEl.querySelector('p').textContent = m }
+const clone = o => JSON.parse(JSON.stringify(o)) // structuredClone needs iOS 15.4
 const fresh = { cash: START_CASH, bait: { worm: 20 }, lures: ['spinner'], lure: 'worm', rods: ['r1'], rod: 'r1', up: [], paint: 'ember', well: [], book: {}, job: 0, jobN: 0, seen: {}, q: null }
-let save = structuredClone(fresh); Object.assign(save, readSave() || {})
+let save = clone(fresh); Object.assign(save, readSave() || {})
 // each place keeps its own tackle, rods and jobs; cash, fish and the boat come along
 const GEAR = ['bait', 'lures', 'lure', 'rods', 'rod', 'job', 'jobN'], KIT = { lake: fresh, ocean: { bait: { shrimp: 12 }, lures: ['feather'], lure: 'shrimp', rods: ['o1'], rod: 'o1', job: 0, jobN: 0 } }
-if ((save.at || 'lake') !== PLACE) { const other = save.gear?.[PLACE] || structuredClone(KIT[PLACE]), mine = {}; for (const k of GEAR) { mine[k] = save[k]; save[k] = other[k] } save.gear = { ...save.gear, [save.at || 'lake']: mine }; save.at = PLACE }
+if ((save.at || 'lake') !== PLACE) { const other = save.gear?.[PLACE] || clone(KIT[PLACE]), mine = {}; for (const k of GEAR) { mine[k] = save[k]; save[k] = other[k] } save.gear = { ...save.gear, [save.at || 'lake']: mine }; save.at = PLACE }
 const persist = () => writeSave(save)
 // earlier versions held fish until they were sold at the shop; pay those out
 const owed = (save.well || []).reduce((a, f) => a + f.pay, 0), owedN = (save.well || []).length; if (owedN) { save.cash += owed; save.well = []; persist() }
@@ -65,7 +66,7 @@ async function start() {
   // ---- modes
   const chase = { yaw: boat.h, pitch: .235, off: 0, t: 9 }; const C = new THREE.Vector3(), L = new THREE.Vector3(); let shopT = 0
   on.look = (dx, dy) => { if (hud.mode === 'fish') fishing.look(dx, dy); else if (hud.mode === 'drive') { chase.off -= dx * .006; chase.pitch = clamp(chase.pitch + dy * .004, .03, .75); chase.t = 0 } }
-  on.reset = () => { save = structuredClone(fresh); persist(); location.reload() }; on.travel = to => { hud.letGo(); save.place = to; save.go = 1; persist(); root.append(fade); fade.style.opacity = 1; setTimeout(() => location.reload(), 450) }; on.fish = () => { if (duty.st === 'chase') { hud.toast('The warden wants a word first.'); return } if (hud.mode !== 'drive' || depth(boat.pos.x, boat.pos.z) < .6) return; hud.mode = 'fish'; boat.v *= .3; fishing.enter(); hud.refresh() }
+  on.reset = () => { save = clone(fresh); persist(); location.reload() }; on.travel = to => { hud.letGo(); save.place = to; save.go = 1; persist(); root.append(fade); fade.style.opacity = 1; setTimeout(() => location.reload(), 450) }; on.fish = () => { if (duty.st === 'chase') { hud.toast('The warden wants a word first.'); return } if (hud.mode !== 'drive' || depth(boat.pos.x, boat.pos.z) < .6) return; hud.mode = 'fish'; boat.v *= .3; fishing.enter(); hud.refresh() }
   on.drive = () => { fishing.exit(); hud.mode = 'drive'; chase.yaw = boat.h; chase.off = 0; hud.refresh(); hud.coach('drive') }
   on.time = async k => { root.append(fade); fade.style.opacity = 1; await new Promise(r => setTimeout(r, 450)); await setTime(k); fade.style.opacity = 0; setTimeout(() => fade.remove(), 600) }
   on.shop = () => { hud.mode = 'shop'; shopT = 0; engine(0, 0); hud.refresh(); hud.openShop(); hud.onClose = () => { hud.mode = 'drive'; hud.refresh() } }
@@ -120,4 +121,4 @@ async function start() {
   if (dev) window.G = { ...G, duty, sfx, engine, dragSound, lc, life, ui: hud, fishing, tick, draw, setTime, r, THREE, chase, U, pipe, water, rip, place, fishMesh, title, on, step: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt) }, view: (x, y, z, a, b, c) => { cam.position.set(x, y, z); cam.lookAt(a, b, c); cam.updateMatrixWorld(true); world.update(1, cam, true); draw() } }; if (!dev || dev2) raf = requestAnimationFrame(loop)
   window.ready = true
 }
-start().catch(e => { console.error(e); fail('This device could not start the 3D lake. Try updating Safari or Chrome.') })
+start().catch(e => { console.error(e); fail(/webgl/i.test(e?.message) ? 'This device could not start the 3D graphics. Update iOS, Safari or Chrome, then try again.' : /fetch|load|network|json/i.test(e?.message || e?.type) ? 'The download was interrupted. Check your connection, then reload.' : 'The game could not start. Reload to try again.') })

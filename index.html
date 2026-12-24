@@ -4,4 +4,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Fish On!"><meta name="theme-color" content="#0d2f37">
 <link rel="apple-touch-icon" href="./icon.png"><link rel="icon" href="./icon.png"><link rel="manifest" href="./manifest.json">
-</head><body><canvas id="gl"></canvas><div id="ui"></div><script type="module" src="/src/main.js"></script></body></html>
+</head><body><canvas id="gl"></canvas><div id="ui"><p id="boot" style="position:fixed;inset:0;margin:0;padding:40vh 28px 0;background:#0f3640;color:#f5ecd6;font:600 20px/1.45 -apple-system,system-ui,sans-serif;text-align:center">Loading Fish On!</p></div>
+<script>
+// Plain script, so it still runs where the game itself cannot. #boot is replaced as soon as the game starts.
+(function () {
+  function say(t) { var b = document.getElementById('boot'); if (b) b.textContent = t }
+  window.addEventListener('error', function (e) {
+    if (e.target && e.target.tagName === 'SCRIPT') say('The game could not download. Check your connection or turn off any content blocker, then reload.')
+    else say('This browser is too old for Fish On! Update iOS, Safari or Chrome, then try again.')
+  }, true)
+  setTimeout(function () { say('Still loading. If this does not change, try stronger Wi-Fi, then reload.') }, 15000)
+})()
+</script><script type="module" src="/src/main.js"></script></body></html>
