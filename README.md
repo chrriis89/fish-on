@@ -1,6 +1,6 @@
 # Fish On!
 
-A 3D lake fishing game for phones and tablets. It runs in the browser: open the link, turn the phone sideways, tap **Go fishing**.
+A 3D fishing game for phones and tablets. It runs in the browser: open the link, turn the phone sideways, tap **Go fishing**.
 
 **[Play it here](https://chrriis89.github.io/fish-on/)**
 
@@ -20,9 +20,18 @@ A 3D lake fishing game for phones and tablets. It runs in the browser: open the 
 Keep the needle on the balance meter in the gold by reeling at a steady pace. Too fast and the rod snaps, too slow and the fish shakes free.
 If fish follow but turn away, the message tells you why: switch lure, change depth, or change speed.
 
-## Lake and ocean
+## Lake, ocean and Amazon
 
-You start with $10 on the lake. Money comes only from catching fish: a fish you keep is sold on the spot, a released fish pays a smaller tag reward, and catch jobs pay a bonus. Speeding in a no-wake zone costs $10 and running aground costs $20. The ocean opens for good the first time you hold $100. Each place has its own bait, lures, rods and jobs; cash, boat upgrades and the fish book are shared. The place is picked at load time in `src/place.js`, so only that place is built and downloaded.
+You start with $10 on the lake. Money comes only from catching fish: a fish you keep is sold on the spot, a released fish pays a smaller tag reward, and catch jobs pay a bonus. Speeding in a no-wake zone costs $10 and running aground costs $20.
+
+- The **ocean** opens for good the first time you hold $100.
+- The **Amazon River** opens for good once you have caught an ocean fish and hold $200 while on the ocean.
+
+Each place has its own bait, lures, rods and jobs; cash, sinkers, boat upgrades and the fish book are shared. The place is picked at load time in `src/place.js`, so only that place is built.
+
+## Where fish bite
+
+Fish bite anywhere that is at least 3 ft deep. The gold rings are simply the best spots. Deep water needs a sinker, chosen at the top of the tackle box: 1 oz reaches 33 ft and is free, 8 oz reaches 100 ft, and the 3 lb lead reaches the bottom of Blue Canyon. If the water is too shallow, or too deep for your sinker, the game says so. Some fish, such as lake trout, sturgeon, golden tilefish, swordfish and sixgill sharks, live only down deep.
 
 ## Run it
 
@@ -32,14 +41,14 @@ npx vite          # development
 npx vite build    # writes dist/, which can be hosted anywhere as static files
 ```
 
-`tools/play.mjs` drives the game headlessly and takes screenshots. `tools/bake/` holds the scripts that made the textures and models.
+`tools/play.mjs` drives the game headlessly and takes screenshots; set `PLACE=lake`, `ocean` or `amazon`. `tools/bake/` holds the scripts that made the textures and models.
 
 To update the public page, build and push the contents of `dist/` to the `gh-pages` branch.
 
 ## Layout
 
-`lake.js` terrain and fishing spots · `world.js` forest and plants · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
-`boat.js` · `structures.js` docks and shop · `fish.js` schools and appetite · `species.js` fish, lure, rod and job data ·
+`lake.js` terrain and fishing spots · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` palms and reef · `seafish.js`, `newfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
+`boat.js` · `structures.js` docks and shop · `fish.js` schools and appetite · `species.js`, `species_sea.js`, `species_amazon.js` fish, lure, rod and job data ·
 `fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `audio.js` sound
 
 ## Credits

@@ -3,12 +3,13 @@ import * as THREE from 'three'
 import { geom } from './models.js'
 import { patch, U } from './env.js'
 import { tex, rng, clamp, lerp, damp, smooth, wrapPi } from './util.js'
-import { SPECIES, LEGEND, TK } from './species.js'
-import { depth, height, shore, SPOTS } from './lake.js'
+import { SPECIES, LEGEND, TK, WT, SHALLOW } from './species.js'
+import { depth, height, shore, SPOTS, spotAt } from './lake.js'
 import { Kit, at } from './build.js'
-import { SEA } from './place.js'
+import { SEA, AMZ, BIG } from './place.js'
 import { seaY } from './sea.js'
 import { isSea, seaGeo, seaTex } from './seafish.js'
+import './newfish.js'
 // fish are drawn a little larger than life so small ones read on a phone; giants need no help
 export const sizeUp = m => lerp(lerp(1.7, 1.15, clamp(m / .8)), .94, smooth(1.1, 2.6, m))
 const BASE = .643 // model length in metres
@@ -39,13 +40,13 @@ export function fishGeo(sp, lo) {
 const mc = {}
 export function fishMat(sp, inst) {
   const key = sp + !!inst; if (mc[key]) return mc[key]
-  const m = isSea(sp) ? new THREE.MeshStandardMaterial({ map: seaTex(sp), vertexColors: true, roughness: SPECIES[sp].shark ? .42 : .24, metalness: SPECIES[sp].shark ? 0 : .22, envMapIntensity: 1.15, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map: tex(`fish_${sp}.jpg`), normalMap: tex('fish_n.jpg', { srgb: false }), roughness: .34, metalness: .12, envMapIntensity: 1.1, side: THREE.DoubleSide })
+  const m = isSea(sp) ? new THREE.MeshStandardMaterial({ map: seaTex(sp), vertexColors: true, roughness: SPECIES[sp]?.shark ? .42 : .24, metalness: SPECIES[sp]?.shark ? 0 : .22, envMapIntensity: 1.15, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map: tex(`fish_${sp}.jpg`), normalMap: tex('fish_n.jpg', { srgb: false }), roughness: .34, metalness: .12, envMapIntensity: 1.1, side: THREE.DoubleSide })
   const uni = { uBend: { value: new THREE.Vector4(0, .02, 0, 0) } } // phase, amplitude, turn
   patch(m, { key: 'fish' + !!inst, uniforms: uni, vp: (inst ? 'attribute vec3 iS;' : 'uniform vec4 uBend;') + 'uniform float uTime;varying float vK;', v: `{vec3 sw=${inst ? 'iS' : 'uBend.xyz'};float t=clamp((.33-position.z)/.7,0.,1.3);float a=sw.y*(.12+t*t*1.15);transformed.x+=sin(sw.x-t*5.2)*a+sw.z*t*t*.20;vK=position.y;}`, fp: 'varying float vK;', fe: 'outgoingLight+=diffuseColor.rgb*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.)*.10;' })
   m.userData.bend = uni.uBend.value; return mc[key] = m
 }
 export function fishMesh(sp) { const m = new THREE.Mesh(fishGeo(sp), fishMat(sp).clone()); const src = fishMat(sp); const uni = { value: new THREE.Vector4(0, .02, 0, 0) }; m.material.onBeforeCompile = sh => { src.onBeforeCompile(sh); sh.uniforms.uBend = uni }; m.material.customProgramCacheKey = src.customProgramCacheKey; m.userData.bend = uni.value; m.castShadow = true
-  if (SPECIES[sp].whisk) { const k = new Kit(); for (const s of [-1, 1]) { k.tube('rubber', [[s * .022, -.005, .315], [s * .075, -.012, .335], [s * .12, -.05, .27]], .0024, 0x1b1d1f, 10, 5); k.tube('rubber', [[s * .012, -.025, .315], [s * .03, -.055, .31], [s * .035, -.085, .28]], .0018, 0x2a2c2e, 8, 4) } m.add(k.group()) }
+  if (SPECIES[sp]?.whisk) { const k = new Kit(); for (const s of [-1, 1]) { k.tube('rubber', [[s * .022, -.005, .315], [s * .075, -.012, .335], [s * .12, -.05, .27]], .0024, 0x1b1d1f, 10, 5); k.tube('rubber', [[s * .012, -.025, .315], [s * .03, -.055, .31], [s * .035, -.085, .28]], .0018, 0x2a2c2e, 8, 4) } m.add(k.group()) }
   return m }
 
 const MAXI = 46
@@ -54,10 +55,29 @@ export class School {
     this.R = rng(2024); this.fish = []; this.scene = scene; this.im = {}
     for (const sp in SPECIES) { const g = fishGeo(sp, true).clone(); const iS = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 3), 3); iS.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iS', iS); const m = new THREE.InstancedMesh(g, fishMat(sp, true), MAXI); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.layers.set(1); scene.add(m); this.im[sp] = m }
     const R = this.R; const place = (sp, cx, cz, r, spot, n) => { const S = SPECIES[sp]; for (let i = 0, g = 0; i < n && g < 200; g++) { const a = R() * 6.283, q = Math.sqrt(R()) * r, x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q, d = depth(x, z); if (d < .9 || d < S.depth[0] * .8) continue; const k = Math.pow(R(), 2.1); this.add(sp, x, z, lerp(S.len[0], S.len[1], k), spot); i++ } }
-    for (const s of SPOTS) { if (s.type === 'shop' && SEA) { place('snapper', 0, 224, 16, 'shop', 10); place('cuda', 0, 220, 20, 'shop', 4); continue } if (s.type === 'shop') { place('bluegill', 0, 226, 14, 'shop', 14); place('largemouth', 0, 228, 16, 'shop', 4); place('crappie', 4, 226, 14, 'shop', 4); continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * (SEA ? s.r * s.r / 640 : 2.6))) } }
-    for (const sp in SPECIES) { const w = SPECIES[sp].spots.open || 0; for (let i = 0; i < w * 12; i++) { const x = SEA ? R.range(-400, 400) : R.range(-230, 230), z = SEA ? R.range(-480, 180) : R.range(-240, 215); if (depth(x, z) > 2) place(sp, x, z, 12, null, 1 + (sp === 'bluegill' ? 3 : 0)) } }
+    for (const s of SPOTS) { if (s.type === 'shop' && AMZ) { place('piranha', 0, 218, 20, 'shop', 12); place('peacock', 0, 214, 24, 'shop', 5); continue } if (s.type === 'shop' && SEA) { place('snapper', 0, 224, 16, 'shop', 10); place('cuda', 0, 220, 20, 'shop', 4); continue } if (s.type === 'shop') { place('bluegill', 0, 226, 14, 'shop', 14); place('largemouth', 0, 228, 16, 'shop', 4); place('crappie', 4, 226, 14, 'shop', 4); continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * (SEA ? s.r * s.r / 640 : AMZ ? s.r * s.r / 700 : 2.6))) } }
+    for (const sp in SPECIES) { const w = SPECIES[sp].spots.open || 0; for (let i = 0; i < w * 12; i++) { const x = SEA ? R.range(-400, 400) : AMZ ? R.range(-360, 360) : R.range(-230, 230), z = SEA ? R.range(-480, 180) : AMZ ? R.range(-330, 215) : R.range(-240, 215); if (depth(x, z) > 2) place(sp, x, z, 12, null, 1 + (sp === 'bluegill' ? 3 : 0)) } }
     const l = SPOTS.find(s => s.id === LEGEND.spot); this.legend = this.add(LEGEND.sp, l.x - 6, l.z - 8, LEGEND.len, l.id); this.legend.legend = true
+    // fish that belong nowhere in particular: they turn up wherever you stop, so any water worth fishing holds some
+    this.rovers = []; for (let i = 0; i < 22; i++) { const f = this.add(Object.keys(SPECIES)[0], l.x, l.z, 8, null); f.rover = 1; f.gone = 1e9; this.rovers.push(f) }
     this.M = new THREE.Object3D()
+  }
+  // Keep some fish within reach of (x,z). Which kinds depends on depth, cover, bait and sinker. Returns why there are none.
+  rove(x, z, id, wt, boat) {
+    const d = depth(x, z), T = TK[id], W = WT[wt], sp = spotAt(x, z); if (d < SHALLOW) return 'shallow'
+    if (SEA && !sp && d > 48 && (!W || T.mode === 'top')) return 'deep' // blue water between the marks: whatever lives here is far below
+    const reach = T.mode === 'top' ? .5 : W ? Math.min(W.max, d) : T.mode === 'bottom' ? d : T.run
+    const near = this.near(x, z, 15).filter(f => this.appeal(f, id, clamp(reach, Math.min(f.dep, d) - 2, f.dep + 2), .6, 'day', d, W).a > .35 && f.st !== 'hooked' && Math.abs(Math.min(f.dep, d) - reach) < 5 + (W ? reach * .4 : 0)).length
+    let want = 6 - near; if (want <= 0) return ''
+    const kinds = []; let sum = 0; for (const k in SPECIES) { const S = SPECIES[k]; if (S.depth[0] > d - .1 || (S.deep && reach < S.depth[0] - 3)) continue; const w = ((sp && S.spots[sp.type] || 0) * .8 + (S.spots.open ?? .25) + .15) * S.rarity * (.12 + (T.aff[k] || 0)) * (W && reach > 7 ? S.deep ? 3 : S.depth[1] < reach - 6 ? .05 : 1 : 1) * ((S.shark || S.second) && !S.deep && !sp ? .25 : 1); kinds.push([k, w]); sum += w }
+    if (!sum) return ''
+    for (const f of this.rovers) {
+      if (want <= 0) break; if (f.st === 'hooked' || f.rest > 0 || (!f.gone && Math.hypot(f.x - x, f.z - z) < 30)) continue
+      let X, Z, g = 0; do { const a = Math.random() * 6.283, r = 7 + Math.random() * 8; X = x + Math.cos(a) * r; Z = z + Math.sin(a) * r } while (g++ < 12 && (depth(X, Z) < SHALLOW || Math.hypot(X - boat.pos.x, Z - boat.pos.z) < 5)); if (g > 12) continue
+      let q = Math.random() * sum, k = kinds[0][0]; for (const [a, w] of kinds) { q -= w; if (q <= 0) { k = a; break } } const S = SPECIES[k], D = depth(X, Z)
+      Object.assign(f, { sp: k, hx: X, hz: Z, x: X, z: Z, len: lerp(S.len[0], S.len[1], Math.pow(Math.random(), 2.1)), gone: 0, st: 'cruise', tgt: null, cool: 0, mood: lerp(.8, 1.25, Math.random()), spot: sp?.id || null, h: Math.random() * 6.28, v: .2, pit: 0 }); f.m = f.len * .0254; f.dep = W && reach > 7 ? clamp(reach - Math.random() * 3.5, S.depth[0], S.depth[1]) : clamp(lerp(S.depth[0], Math.min(S.depth[1], Math.max(S.depth[0], reach + 3)), Math.random()), .4, 99); f.y = -Math.min(f.dep, D - .25); want--
+    }
+    return ''
   }
   add(sp, x, z, len, spot) { const R = this.R, S = SPECIES[sp]; const f = { sp, hx: x, hz: z, x, z, y: -1, len, m: len * .0254, spot, h: R() * 6.28, v: .2, ph: R() * 9, tgt: null, t: R() * 5, amp: .02, turn: 0, st: 'cruise', mood: R.range(.75, 1.25), cool: 0 }; f.dep = R.range(...S.depth); f.y = -Math.min(f.dep, depth(x, z) - .2); this.fish.push(f); return f }
   weight(f) { return +(SPECIES[f.sp].lb(f.len) * (f.legend ? .92 : 1)).toFixed(2) }
@@ -66,10 +86,10 @@ export class School {
   update(dt, cam, boat, lure, time) {
     const n = {}; for (const sp in this.im) n[sp] = 0; const cx = cam.position.x, cz = cam.position.z
     for (const f of this.fish) {
-      if (f.gone) { f.gone -= dt; if (f.gone <= 0) { f.gone = 0; f.x = f.hx; f.z = f.hz; f.st = 'cruise'; f.tgt = null; if (!f.legend) { const S = SPECIES[f.sp]; f.len = lerp(S.len[0], S.len[1], Math.pow(Math.random(), 2.1)); f.m = f.len * .0254; f.mood = lerp(.75, 1.25, Math.random()) } } continue }
+      if (f.rest > 0) f.rest -= dt; if (f.gone) { if (f.rover) continue; f.gone -= dt; if (f.gone <= 0) { f.gone = 0; f.x = f.hx; f.z = f.hz; f.st = 'cruise'; f.tgt = null; if (!f.legend) { const S = SPECIES[f.sp]; f.len = lerp(S.len[0], S.len[1], Math.pow(Math.random(), 2.1)); f.m = f.len * .0254; f.mood = lerp(.75, 1.25, Math.random()) } } continue }
       const dx = f.x - cx, dz = f.z - cz, d2 = dx * dx + dz * dz; const far = d2 > 75 * 75; f.acc = (f.acc || 0) + dt; if (far && f.acc < .5) continue; const h = Math.min(f.acc, .5); f.acc = 0
       f.cool = Math.max(0, f.cool - h)
-      if (f.st === 'cruise') { f.t -= h; if (f.t <= 0 || !f.tgt) { const R = this.R, a = R() * 6.283, r = R.range(2, 9) * (f.m > 1.2 ? 2.6 : 1); let x = f.hx + Math.cos(a) * r, z = f.hz + Math.sin(a) * r; if (depth(x, z) < .8) { x = f.hx; z = f.hz } f.tgt = [x, -Math.min(f.dep * R.range(.7, 1.15), Math.max(.35, depth(x, z) - .25)), z]; f.t = R.range(3, 9); f.cs = R.range(.12, .55) * (1 + Math.min(1.6, f.m * .5) * (SEA ? 1 : 0)); if (SPECIES[f.sp].shark && R() < .6) f.tgt[1] = -.05 }
+      if (f.st === 'cruise') { f.t -= h; if (f.t <= 0 || !f.tgt) { const R = this.R, a = R() * 6.283, r = R.range(2, 9) * (f.m > 1.2 ? 2.6 : 1); let x = f.hx + Math.cos(a) * r, z = f.hz + Math.sin(a) * r; if (depth(x, z) < .8) { x = f.hx; z = f.hz } f.tgt = [x, -Math.min(f.dep * R.range(.7, 1.15), Math.max(.35, depth(x, z) - .25)), z]; f.t = R.range(3, 9); f.cs = R.range(.12, .55) * (1 + Math.min(1.6, f.m * .5) * (BIG ? 1 : 0)); if (SPECIES[f.sp].shark && !SPECIES[f.sp].deep && R() < .6) f.tgt[1] = -.05 }
         this.steer(f, f.tgt[0], f.tgt[1], f.tgt[2], f.cs, h); const bd = Math.hypot(f.x - boat.pos.x, f.z - boat.pos.z); if (Math.abs(boat.v) > 4 && bd < 7) { f.st = 'flee'; f.t = 1.6; f.fa = Math.atan2(f.x - boat.pos.x, f.z - boat.pos.z) } }
       else if (f.st === 'flee') { f.t -= h; this.steer(f, f.x + Math.sin(f.fa) * 4, f.y - .3, f.z + Math.cos(f.fa) * 4, 3.2, h, 7); if (f.t <= 0) { f.st = 'cruise'; f.tgt = null; f.cool = Math.max(f.cool, 5) } }
       const fl = -Math.max(.18, depth(f.x, f.z) - f.m * .18); if (f.st !== 'hooked') f.y = clamp(f.y, fl, SPECIES[f.sp].shark ? -.075 * f.m : -.12 - f.m * .12); if (f.st !== 'hooked' && depth(f.x, f.z) < .45) { f.h = Math.atan2(f.hx - f.x, f.hz - f.z); f.x += Math.sin(f.h) * .3; f.z += Math.cos(f.h) * .3 }
@@ -79,12 +99,12 @@ export class School {
     for (const sp in this.im) { const m = this.im[sp]; m.count = n[sp]; m.visible = n[sp] > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iS.needsUpdate = true }
   }
   // how keen is this fish on this lure right now? returns score and the main reason it is low
-  appeal(f, id, lureDepth, speed, tod, bottom) {
-    const S = SPECIES[f.sp], T = TK[id]; let a = T.aff[f.sp] || .04; const why = []
+  appeal(f, id, lureDepth, speed, tod, bottom, W) {
+    const S = SPECIES[f.sp], T = TK[id], mode = W ? 'sunk' : T.mode; let a = T.aff[f.sp] || .04; const why = []
     if (a < .45) why.push('kind')
-    const dz = T.mode === 'top' ? Math.max(0, f.dep - 2.6) : Math.abs(lureDepth - Math.min(f.dep, bottom)); const dk = Math.exp(-dz * dz / 7); if (dk < .5) why.push(lureDepth < f.dep ? 'deeper' : 'shallower'); a *= .25 + .75 * dk
+    const dz = T.mode === 'top' ? Math.max(0, f.dep - 2.6) : Math.abs(lureDepth - Math.min(f.dep, bottom)); const far = 2.65 + (W ? lureDepth * .12 : 0), dk = Math.exp(-dz * dz / (far * far)); if (dk < .5) why.push(lureDepth < f.dep ? 'deeper' : 'shallower'); a *= S.deep || dz > 12 ? dk : .25 + .75 * dk
     const low = tod !== 'day'; if (T.low) a *= low ? 1.25 : .7; if (S.low) a *= low ? 1.2 : .75; if (f.sp === 'largemouth' && low) a *= 1.1
-    if (T.mode === 'swim') a *= speed > .35 ? (speed > 3.6 ? .75 : 1.1) : .45; if (T.mode === 'swim' && speed <= .35) why.push('faster'); if (T.mode === 'bottom' && speed > 1.6) { a *= .5; why.push('slower') }
+    if (mode === 'swim') a *= speed > .35 ? (speed > 3.6 ? .75 : 1.1) : .45; if (mode === 'swim' && speed <= .35) why.push('faster'); if ((mode === 'bottom' || mode === 'sunk') && speed > 2.2) { a *= .5; why.push('slower') }
     if (T.big) a *= f.len > 18 ? 1.3 : .35; const lb = this.weight(f); if (T.up && lb > T.up) { a *= Math.max(.03, Math.pow(T.up / lb, 2.2)); why.unshift('bigger') } if (f.legend) a *= LEGEND.on.includes(id) ? .42 : .04
     return { a: a * f.mood, why: why[0] || 'mood' }
   }

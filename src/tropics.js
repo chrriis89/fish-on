@@ -9,14 +9,14 @@ import { WAVE_GLSL } from './sea.js'
 const V3 = THREE.Vector3, col = (r, g, b) => new THREE.Color().setRGB(r, g, b)
 
 // ---- palms: curved trunk plus drooping frond cards
-function frondTex() {
+export function frondTex() {
   return canvasTex(1024, 256, (g, w, h) => {
     const r = rng(12); g.clearRect(0, 0, w, h); g.lineCap = 'round'
     for (let pass = 0; pass < 2; pass++) for (const s of [-1, 1]) for (let i = 0; i < 74; i++) { const t = (i + r() * .6) / 74, x = 20 + t * (w - 60), L = (h * .47) * Math.pow(Math.sin(Math.PI * Math.min(1, t * .86 + .12)), .55), dx = 46 + 60 * t + r() * 18, v = 60 + r() * 60 + t * 22; g.strokeStyle = `rgb(${v * .72 | 0},${v * 1.12 | 0},${v * .34 | 0})`; g.lineWidth = 5.4 - t * 2.2; g.beginPath(); g.moveTo(x, h / 2); g.quadraticCurveTo(x + dx * .45, h / 2 + s * L * .62, x + dx, h / 2 + s * L * (.9 + r() * .1)); g.stroke() }
     g.strokeStyle = '#a7a35c'; g.lineWidth = 8; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w - 40, h / 2); g.stroke()
   })
 }
-function palmGeos(lo) {
+export function palmGeos(lo) {
   const R = rng(8), H = 7.2, trunk = [], lean = t => [Math.pow(t, 1.7) * 1.5, t * H, 0]
   const TS = lo ? 4 : 12, TQ = lo ? 5 : 9; for (let i = 0; i <= TS; i++) { const t = i / TS, [x, y] = lean(t), r = lerp(.21, .115, Math.pow(t, .6)) * (1 + (i % 2) * .05) + (t < .06 ? .09 : 0), ring = []; for (let j = 0; j <= TQ; j++) { const a = -j / TQ * 6.2832; ring.push([x + Math.cos(a) * r, y - .25 * (1 - t), Math.sin(a) * r]) } trunk.push(ring) }
   const tg = loft(trunk, true, [0, 1, 0]); { const u = tg.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getY(i) * 1.5, u.getX(i) * 7) } tg.setAttribute('ao', new THREE.BufferAttribute(new Float32Array(tg.attributes.position.count).fill(1), 1))

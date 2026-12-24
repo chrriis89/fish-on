@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import { U, HAZE } from './env.js'
 import { tex } from './util.js'
-import { SEA } from './place.js'
+import { SEA, AMZ } from './place.js'
 import { WAVE_GLSL } from './sea.js'
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
 export const FS_V = 'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}'
@@ -66,9 +66,9 @@ export class Water {
         vec2 off=n*vec2(1.,-1.)*min(1.,th0*.8)*.55/(1.+dist*.06);off.x*=res.y/res.x;
         vec2 r1=clamp(sc+off,.001,.999);float d1=texture2D(tD,r1).r;vec3 w1=wpos(r1,d1);if(w1.y>vWP.y-.01){r1=sc;w1=w0;}
         vec3 bed=texture2D(tC,r1).rgb;float path=min(length(w1-vWP),60.);float vd=max(vWP.y-w1.y,0.);
-        vec3 ab=${SEA ? 'vec3(.215,.030,.017)' : 'vec3(.205,.052,.060)'};vec3 T=exp(-ab*path);
+        vec3 ab=${SEA ? 'vec3(.215,.030,.017)' : AMZ ? 'vec3(.120,.095,.230)' : 'vec3(.205,.052,.060)'};vec3 T=exp(-ab*path);
         float amb=dot(uAmbTop,vec3(.33))+dot(uSunCol,vec3(.33))*.16*clamp(uSun.y+.25,0.,1.);
-        vec3 scat=${SEA ? 'vec3(.004,.062,.150)' : 'vec3(.022,.080,.086)'}*amb*1.0+uSunCol*vec3(.010,.032,.022)*pow(max(dot(-V,uSun),0.),3.);
+        vec3 scat=${SEA ? 'vec3(.004,.062,.150)' : AMZ ? 'vec3(.074,.086,.030)' : 'vec3(.022,.080,.086)'}*amb*1.0+uSunCol*vec3(.010,.032,.022)*pow(max(dot(-V,uSun),0.),3.);
         vec3 refr=bed*T+scat*(1.-exp(-path*${SEA ? '.060' : '.085'}));
         // reflection
         vec2 ro=n*vec2(1.,-.55)*(.30+.9/(1.+dist*.05));vec2 ruv=vec2(sc.x,1.-sc.y)+ro*vec2(res.y/res.x,-1.)*.55;ruv=clamp(ruv,.002,.998);

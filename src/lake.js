@@ -1,5 +1,5 @@
-// The lake and the ocean: shape, depth and named places. Pure data, shared by terrain, map, sonar and fish.
-import { SEA } from './place.js'
+// The lake, the ocean and the Amazon: shape, depth and named places. Pure data, shared by terrain, map, sonar and fish.
+import { SEA, AMZ } from './place.js'
 import { fbm, noise, clamp, smooth, lerp } from './util.js'
 export const SIZE = SEA ? 1200 : 800, N = 512, CELL = SIZE / N
 const water = [[0, 60, 150], [20, -90, 135], [-120, -20, 105], [140, 40, 110], [150, -120, 85], [-150, -165, 70], [-215, 40, 62], [215, 130, 58], [0, 205, 75], [-95, 170, 62], [55, -225, 58]]
@@ -28,8 +28,19 @@ const SEA_SPOTS = [
   { id: 'bank', name: 'Shark Bank', x: 170, z: -345, r: 78, type: 'bank', tip: 'Hammerheads and great whites. Bring your biggest rod.' },
   { id: 'shop', name: "Sully's Harbor", x: 0, z: 252, r: 26, type: 'shop', tip: 'Bait, big rods and a place to sell the catch.' },
 ]
-export const SPOTS = SEA ? SEA_SPOTS : LAKE_SPOTS
-export const NOWAKE = SEA ? [{ x: 0, z: 222, r: 46 }, { x: 185, z: -55, r: 52 }] : [{ x: 0, z: 222, r: 40 }, { x: 210, z: -14, r: 66 }]
+const RIVER_SPOTS = [
+  { id: 'deep', name: 'Catfish Deep', x: -92, z: 70, r: 48, type: 'deep', tip: 'Ninety feet of dark water. Tie on a sinker and send a piranha chunk to the bottom.' },
+  { id: 'sand', name: 'White Sand Bend', x: 110, z: 62, r: 58, type: 'sand', tip: 'Fast water around a sandbar. Payara hold where it drops off.' },
+  { id: 'flooded', name: 'The Flooded Forest', x: 285, z: 98, r: 58, type: 'flooded', tip: 'Drive in between the trees. Tambaqui wait for falling fruit, arowana for bugs.' },
+  { id: 'village', name: 'Stilt Village', x: 207, z: -112, r: 46, type: 'docks', tip: 'Peacock bass hang in the shade under the houses.' },
+  { id: 'lagoon', name: 'Giant Lily Lagoon', x: -30, z: -135, r: 48, type: 'lily', tip: 'Arapaima roll among the pads. The River King lives here.' },
+  { id: 'pool', name: 'Piranha Pool', x: 165, z: -325, r: 38, type: 'pool', tip: 'Keep your hands in the boat. Something electric lives here too.' },
+  { id: 'fallen', name: 'Fallen Giant', x: -205, z: -172, r: 42, type: 'timber', tip: 'A whole tree went in. Now the peacock bass own it.' },
+  { id: 'shop', name: "Sully's River Camp", x: 0, z: 252, r: 26, type: 'shop', tip: 'Beef, fruit, big rods and a cold drink.' },
+]
+export const SPOTS = SEA ? SEA_SPOTS : AMZ ? RIVER_SPOTS : LAKE_SPOTS
+export const FOREST = { x: 285, z: 104, r: 62 }
+export const NOWAKE = SEA ? [{ x: 0, z: 222, r: 46 }, { x: 185, z: -55, r: 52 }] : AMZ ? [{ x: 0, z: 222, r: 40 }, { x: 204, z: -112, r: 46 }] : [{ x: 0, z: 222, r: 40 }, { x: 210, z: -14, r: 66 }]
 export const JETTY = [64, 262, 86, 166]
 export const WRECK = { x: -45, z: -95, h: .7 }
 export const DOCK = { x: 0, z: 244 }                 // where the boat ties up
@@ -56,8 +67,25 @@ function seaH(x, z) {
   if (z > 330) h += (z - 330) * .12
   return Math.max(h, .02 + t * .04)
 }
+// main channel, a loop through the jungle, and two creeks that lead off to hidden pools
+const RUN = [[-440, 78], [-300, 35], [-190, -5], [-90, 70], [10, 120], [120, 85], [220, 10], [320, -40], [440, -62]], LOOP = [[-190, -5], [-235, -120], [-170, -230], [-40, -285], [90, -250], [170, -160], [205, -60], [220, 10]], CREEK = [[10, 120], [-10, 30], [-35, -40], [-30, -110]], CUT = [[90, -250], [150, -310]], GAP = [[262, -5], [272, 80]]
+const way = (x, z, P, r) => { let d = 1e9; for (let i = 0; i < P.length - 1; i++) d = Math.min(d, segD(x, z, [...P[i], ...P[i + 1]])); return d - r }
+function riverH(x, z) {
+  const n = fbm(x * .017 + 5, z * .017, 4), m = fbm(x * .06, z * .06 + 9, 3), c = (a, b, r) => Math.hypot(x - a, z - b) - r
+  let d = way(x, z, RUN, 60) - n * 26; for (const [v, k] of [[c(-14, 190, 74) - n * 18, 22], [way(x, z, LOOP, 32) - n * 14, 16], [way(x, z, CREEK, 15) - n * 6, 12], [way(x, z, CUT, 14) - n * 5, 10], [way(x, z, GAP, 20) - n * 6, 12], [c(-30, -135, 48) - n * 16, 12], [c(165, -325, 36) - n * 12, 10], [c(FOREST.x, FOREST.z, FOREST.r) - n * 16, 14]]) d = smin(d, v, k)
+  let s = -d + m * 4; s = Math.min(s, 380 - Math.abs(x) + m * 14 + n * 20)
+  const sd = Math.hypot(x / 1.3, z - 262); s = lerp(s, 238 + 14 - z, smooth(46, 18, sd)); s = Math.min(s, c(110, 60, 14) + n * 10)
+  if (s > 0) {
+    const bar = smooth(52, 16, c(110, 60, 0)), wood = smooth(68, 44, c(FOREST.x, FOREST.z, 0)), pads = smooth(58, 34, c(-30, -135, 0))
+    let D = 8 * (1 - Math.exp(-s / lerp(15, 30, bar))) + 5 * smooth(20, 56, s); D = lerp(D, Math.min(D, 1.9 + n * 1.6), wood); D = lerp(D, Math.min(D, 2.5 + n * 1.4), pads)
+    D += 16 * smooth(56, 6, Math.hypot((x + 92) * .8, z - 70)) * smooth(6, 34, s) + 5 * smooth(30, 6, c(165, -325, 0)) + fbm(x * .035, z * .035, 3) * 1.6 * smooth(6, 30, s) * (1 - wood * .7) + fbm(x * .16, z * .16, 2) * .3 * smooth(2, 12, s)
+    return -Math.max(D, Math.min(s * .13, .6)) - .02
+  }
+  const t = -s, camp = smooth(60, 25, Math.hypot(x, z - 270)), isle = smooth(40, 20, c(110, 60, 0)); let h = lerp(1.5, 1, isle) * (1 - Math.exp(-t / lerp(2.4, 9, Math.max(camp, isle)))) + Math.pow(Math.max(0, t - 8), 1.1) * .05 * (1 - camp) + fbm(x * .07, z * .07, 3) * .7 * smooth(0, 14, t) * (1 - isle)
+  h += smooth(300, 400, Math.max(Math.abs(x), Math.abs(z))) * 8 * smooth(12, 50, t); return Math.max(h, .02 + t * .05)
+}
 function rawH(x, z) {
-  if (SEA) return seaH(x, z)
+  if (SEA) return seaH(x, z); if (AMZ) return riverH(x, z)
   let d = 1e9
   for (const [a, b, r] of water) d = smin(d, Math.hypot(x - a, z - b) - r, 34)
   let s = -d + fbm(x * .013 + 5, z * .013, 4) * 40 + fbm(x * .06, z * .06 + 9, 3) * 7
@@ -85,7 +113,7 @@ export function height(x, z) {
   return (H[k] * (1 - f) + H[k + 1] * f) * (1 - g) + (H[k + N + 1] * (1 - f) + H[k + N + 2] * f) * g
 }
 // private docks: walk east until we hit the bank
-export const CABINS = (SEA ? [] : [-62, -16, 34]).map(z => { let x = 150; while (height(x, z) < 0 && x < 330) x += .5; return [x, z] })
+export const CABINS = (SEA ? [] : AMZ ? [-140, -112, -84] : [-62, -16, 34]).map(z => { let x = AMZ ? 185 : 150; while (height(x, z) < 0 && x < 330) x += .5; return [x, z] })
 export const depth = (x, z) => Math.max(0, -height(x, z))
 // distance to shore in metres (chamfer transform), negative on land
 export const SHORE = (() => {
