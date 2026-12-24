@@ -2,6 +2,8 @@
 
 A 3D lake fishing game for phones and tablets. It runs in the browser: open the link, turn the phone sideways, tap **Go fishing**.
 
+**[Play it here](https://chrriis89.github.io/fish-on/)**
+
 ## Controls
 
 | | Touch | Keyboard |
@@ -27,6 +29,8 @@ npx vite build    # writes dist/, which can be hosted anywhere as static files
 ```
 
 `tools/play.mjs` drives the game headlessly and takes screenshots. `tools/bake/` holds the scripts that made the textures and models.
+
+To update the public page, build and push the contents of `dist/` to the `gh-pages` branch.
 
 ## Layout
 
