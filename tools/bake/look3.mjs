@@ -1,0 +1,10 @@
+import {open} from './serve.mjs';import fs from 'fs';
+const o=await open('tools/bake/bake.html');await o.pg.waitForFunction('window.ready');
+const r=await o.pg.evaluate(async()=>{const {Tree,TreePreset}=await import('ez');const g=await gl.loadAsync('/tools/bake/dl/a/pine.glb');const ns=g.parser.json.nodes;const W=600,H=1000;R.setSize(W*8,H,false);R.setClearColor(0x9fb4c8,1);R.setScissorTest(true);
+const s=new THREE.Scene();s.background=null;s.add(new THREE.HemisphereLight(0xddeeff,0x776644,3.2));const d=new THREE.DirectionalLight(0xffeecc,4);d.position.set(2,3,3);s.add(d);let i=0;const info=[];
+const get=async id=>{const ni=ns.findIndex(n=>n.mesh===id);const n=await g.parser.getDependency('node',ni);const ob=new THREE.Group();n.traverse(m=>{if(m.isMesh){const mt=m.material.clone();if(mt.alphaTest){mt.alphaTest=.12;mt.map.anisotropy=8}const q=new THREE.Mesh(m.geometry,mt);if(m.isInstancedMesh){const M=new THREE.Matrix4();m.getMatrixAt(0,M);const p=new THREE.Vector3,Q=new THREE.Quaternion,S=new THREE.Vector3;M.premultiply(m.matrixWorld).decompose(p,Q,S);q.scale.copy(S)}else q.scale.copy(m.scale);ob.add(q)}});return ob};
+const ez=async(p,f)=>{const t=new Tree();t.loadPreset(p);f&&f(t.options);t.generate();await new Promise(r=>setTimeout(r,1500));info.push(p+JSON.stringify({b:t.branchesMesh.geometry.index.count/3,l:t.leavesMesh.geometry.index.count/3}));return t};
+const list=[()=>get(136),()=>get(139),()=>get(82),()=>get(157),()=>get(154),()=>ez('Oak Large'),()=>ez('Aspen Medium'),()=>ez('Ash Medium')];
+for(const f of list){const ob=await f();s.add(ob);const b=new THREE.Box3().setFromObject(ob),c=b.getCenter(new THREE.Vector3),z=b.getSize(new THREE.Vector3);const h=z.y/2*1.03,w=h*W/H;const cam=new THREE.OrthographicCamera(-w,w,h,-h,-100,200);cam.position.copy(c).add(new THREE.Vector3(0,.0,1));cam.lookAt(c);R.setViewport(i*W,0,W,H);R.setScissor(i*W,0,W,H);R.render(s,cam);s.remove(ob);i++}
+return{info,u:R.domElement.toDataURL('image/jpeg',.9)}});
+console.log(r.info);fs.writeFileSync('/tmp/v/trees.jpg',Buffer.from(r.u.split(',')[1],'base64'));await o.close();

@@ -1,0 +1,1 @@
+{ "name": "Fish On!", "short_name": "Fish On!", "display": "fullscreen", "orientation": "any", "background_color": "#0c2c34", "theme_color": "#0c2c34", "start_url": "./", "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }] }

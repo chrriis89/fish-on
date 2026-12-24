@@ -1,0 +1,12 @@
+<!doctype html><script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/","ez":"/tools/bake/dl/ez/package/build/ez-tree.es.js"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+window.THREE=THREE;const R=window.R=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});R.setPixelRatio(1);document.body.append(R.domElement);
+const k=new KTX2Loader().setTranscoderPath('/node_modules/three/examples/jsm/libs/basis/').detectSupport(R);
+window.gl=new GLTFLoader().setKTX2Loader(k).setMeshoptDecoder(MeshoptDecoder);
+// draws any texture to a png/webp data url
+window.texURL=(t,w,h,type='image/webp',q=.86,frag='')=>{R.setSize(w,h,false);R.setClearColor(0,0);const s=new THREE.Scene(),c=new THREE.OrthographicCamera(-1,1,1,-1,0,2);const cs=t.colorSpace;t.colorSpace='';t.needsUpdate=!t.isCompressedTexture;
+const m=new THREE.ShaderMaterial({uniforms:{t:{value:t}},transparent:false,blending:THREE.NoBlending,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0,1);}',fragmentShader:'uniform sampler2D t;varying vec2 v;void main(){vec4 c=texture2D(t,vec2(v.x,FLIP));'+frag+'gl_FragColor=c;}'.replace('FLIP','v.y')});m.fragmentShader=m.fragmentShader.replace('FLIP',t.flipY?'v.y':'1.-v.y');
+s.add(new THREE.Mesh(new THREE.PlaneGeometry(2,2),m));R.render(s,c);t.colorSpace=cs;return R.domElement.toDataURL(type,q)};
+window.ready=true;
+</script>
