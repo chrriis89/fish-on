@@ -1,5 +1,7 @@
 // Fish and tackle data.
-export const SPECIES = {
+import { SEA } from './place.js'
+import * as O from './species_sea.js'
+const LAKE_SPECIES = {
   bluegill: { name: 'Bluegill', len: [5, 10.5], lb: l => .00088 * l ** 3 * 1.25, h: 1.42, w: 1.0, l: 1, pull: .5, price: 5, rarity: 1.5, depth: [.6, 3], spots: { lily: 3, reeds: 2.5, docks: 3, weeds: 1, open: .6 }, bio: 'Pretty, pushy and always hungry. Every angler starts here.' },
   crappie: { name: 'Black Crappie', len: [7, 16], lb: l => .00062 * l ** 3, h: 1.30, w: .85, l: 1, pull: .62, price: 7, rarity: 1.2, depth: [1.2, 5], spots: { timber: 4, docks: 1.6, rock: .3, open: .3 }, bio: 'Paper-thin lips. Reel it gently through the brush.' },
   largemouth: { name: 'Largemouth Bass', len: [10, 24], lb: l => .00058 * l ** 3, h: 1.0, w: 1.12, l: 1, pull: .95, price: 9, rarity: 1.35, depth: [.5, 4], spots: { reeds: 3.2, lily: 3, docks: 2, timber: 2, weeds: 1.3, open: .2 }, bio: 'The reason most people buy a boat.', jumps: 1 },
@@ -9,9 +11,10 @@ export const SPECIES = {
   pike: { name: 'Northern Pike', len: [20, 44], lb: l => .00026 * l ** 3, h: .50, w: .66, l: 1.38, pull: 1.45, price: 16, rarity: .6, depth: [1, 6], spots: { weeds: 3, reeds: 1, lily: .7, open: .5 }, bio: 'All teeth and bad temper. Hold on.', flat: 1 },
   catfish: { name: 'Channel Catfish', len: [14, 34], lb: l => .00045 * l ** 3, h: .72, w: 1.32, l: 1.12, pull: 1.35, price: 11, rarity: .7, depth: [4, 14], spots: { deep: 3.4, timber: 1, open: .4 }, bio: 'Lives on the bottom. Hits like a dropped anvil.', flat: 1, whisk: 1 },
 }
-export const LEGEND = { sp: 'largemouth', name: 'Old Moses', len: 29.5, spot: 'lily' }
+export const SPECIES = SEA ? O.SPECIES : LAKE_SPECIES
+export const LEGEND = SEA ? O.LEGEND : { sp: 'largemouth', name: 'Old Moses', len: 29.5, spot: 'lily', pay: 250, on: ['frog', 'swimbait'] }
 // run: how deep the lure works, top: stays on the surface, aff: how much each species likes it
-export const TACKLE = [
+export const TACKLE = SEA ? O.TACKLE : [
   { id: 'worm', name: 'Nightcrawler', kind: 'Live bait', live: 1, pack: 12, price: 4, up: 3, run: 1.3, mode: 'bob', aff: { bluegill: 1.25, crappie: .5, largemouth: .55, smallmouth: .6, trout: .75, catfish: .8, walleye: .6, pike: .1 }, tip: 'Fishes under a bobber. Catches a bit of everything.' },
   { id: 'cricket', name: 'Cricket', kind: 'Live bait', live: 1, pack: 12, price: 4, up: 1.5, run: .8, mode: 'bob', aff: { bluegill: 1.6, trout: 1, crappie: .6, smallmouth: .35, largemouth: .2 }, tip: 'Panfish candy. Drop it beside docks and pads.' },
   { id: 'minnow', name: 'Shiner Minnow', kind: 'Live bait', live: 1, pack: 8, price: 7, up: 6, run: 2.4, mode: 'bob', aff: { crappie: 1.6, walleye: 1.15, pike: .8, smallmouth: .8, largemouth: .85, catfish: .5, trout: .7 }, tip: 'Swims for you. Best around brush and rock.' },
@@ -28,7 +31,7 @@ export const TACKLE = [
 ]
 export const TK = Object.fromEntries(TACKLE.map(t => [t.id, t]))
 // max: heaviest fish the line is built for. Anything much bigger will probably break it.
-export const RODS = [
+export const RODS = SEA ? O.RODS : [
   { id: 'r1', name: 'Dockside', price: 0, str: 1, max: 5, reel: 1, cast: 24, note: 'Honest, bendy, a little tired. Fine for panfish and small bass.' },
   { id: 'r2', name: 'River Runner', price: 60, str: 1.35, max: 12, reel: 1.18, cast: 30, note: 'Stronger line, faster reel, longer casts. Handles most of the lake.' },
   { id: 'r3', name: 'Sully Signature', price: 160, str: 1.8, max: 30, reel: 1.38, cast: 36, note: 'Built by Sully for monster pike, big catfish and Old Moses.' },
@@ -40,7 +43,7 @@ export const UPGRADES = [
   { id: 'midnight', paint: 1, name: 'Midnight paint', price: 40, note: 'Deep blue flake.' },
   { id: 'forest', paint: 1, name: 'Forest paint', price: 40, note: 'Pine green flake.' },
 ]
-export const JOBS = [
+export const JOBS = SEA ? O.JOBS : [
   { t: 'Catch any fish', n: 1, pay: 10, ok: () => 1 },
   { t: 'Catch 3 bluegill', n: 3, pay: 20, ok: c => c.sp === 'bluegill' },
   { t: 'Catch 2 crappie from Old Timber', n: 2, pay: 30, ok: c => c.sp === 'crappie' && c.spot === 'timber' },

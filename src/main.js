@@ -20,14 +20,20 @@ import { lureModel } from './lures.js'
 import { engine, dragSound, sfx, mute, suspend, initAudio } from './audio.js'
 import { height, depth } from './lake.js'
 import { Duty } from './patrol.js'
+import { SEA, PLACE, readSave, writeSave } from './place.js'
+import { seaY } from './sea.js'
+import { OCEAN_AT } from './species.js'
 
 const root = document.getElementById('ui'), dev = new URLSearchParams(location.search).has('dev'), dev2 = new URLSearchParams(location.search).get('dev') === '2'
-root.innerHTML = '<div id="load"><div class="logo">Fish On!</div><div class="bar"><i></i></div><p>Filling the lake</p></div>'
+root.innerHTML = `<div id="load"><div class="logo">Fish On!</div><div class="bar"><i></i></div><p>${SEA ? 'Heading offshore' : 'Filling the lake'}</p></div>`
 const loadEl = document.getElementById('load'), bar = loadEl.querySelector('i'); progress.cb = (a, b) => { bar.style.width = 10 + 80 * a / b + '%' }
 const fail = m => { loadEl.querySelector('p').textContent = m }
-const KEY = 'fishon.v1', fresh = { cash: START_CASH, bait: { worm: 20 }, lures: ['spinner'], lure: 'worm', rods: ['r1'], rod: 'r1', up: [], paint: 'ember', well: [], book: {}, job: 0, jobN: 0, seen: {}, q: null }
-let save = structuredClone(fresh); try { Object.assign(save, JSON.parse(localStorage.getItem(KEY) || '{}')) } catch {}
-const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(save)) } catch {} }
+const fresh = { cash: START_CASH, bait: { worm: 20 }, lures: ['spinner'], lure: 'worm', rods: ['r1'], rod: 'r1', up: [], paint: 'ember', well: [], book: {}, job: 0, jobN: 0, seen: {}, q: null }
+let save = structuredClone(fresh); Object.assign(save, readSave() || {})
+// each place keeps its own tackle, rods and jobs; cash, fish and the boat come along
+const GEAR = ['bait', 'lures', 'lure', 'rods', 'rod', 'job', 'jobN'], KIT = { lake: fresh, ocean: { bait: { shrimp: 12 }, lures: ['feather'], lure: 'shrimp', rods: ['o1'], rod: 'o1', job: 0, jobN: 0 } }
+if ((save.at || 'lake') !== PLACE) { const other = save.gear?.[PLACE] || structuredClone(KIT[PLACE]), mine = {}; for (const k of GEAR) { mine[k] = save[k]; save[k] = other[k] } save.gear = { ...save.gear, [save.at || 'lake']: mine }; save.at = PLACE }
+const persist = () => writeSave(save)
 
 async function start() {
   const canvas = document.getElementById('gl'); const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false
@@ -43,28 +49,29 @@ async function start() {
   const fishing = new Fishing(G); G.fishing = fishing; const hud = new UI(root, G); hud.h.hidden = true; hud.mode = 'title'
   const tx = new THREE.CanvasTexture(hud.sonar); tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; hud.tex = tx; hud.scr = 1; boat.setScreen(tx)
   boat.rocks = (x, z) => world.rocks(x, z); const duty = new Duty({ scene, overScene: over, boat, cam, fx, save, persist }, people); hud.duty = duty
-  let tod = 'dusk'; const setTime = async k => { tod = k; await env.set(k); over.environment = scene.environment; over.environmentIntensity = .9; oSun.position.copy(U.uSun.value).multiplyScalar(50); oSun.color.copy(U.uSunCol.value); pipe.comp.m.material.uniforms.uExp.value = PRESETS[k].exposure }
+  let tod = SEA ? 'day' : 'dusk'; const setTime = async k => { tod = k; await env.set(k); over.environment = scene.environment; over.environmentIntensity = .9; oSun.position.copy(U.uSun.value).multiplyScalar(50); oSun.color.copy(U.uSunCol.value); pipe.comp.m.material.uniforms.uExp.value = PRESETS[k].exposure }
   // ---- picture quality adapts to the device
   let scale = 1, qual = save.q ?? 1, W = 0, Hh = 0; const caps = () => [1.15, 1.7, 2.25][qual]
   function resize() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio || 1, caps()) * scale; const maxPx = [1.0e6, 1.75e6, 3.2e6][qual]; const k = Math.min(1, Math.sqrt(maxPx / (w * h * dpr * dpr))); r.setPixelRatio(1); r.setSize(Math.round(w * dpr * k), Math.round(h * dpr * k), false); W = w; Hh = h; const pw = canvas.width, ph = canvas.height; pipe.setSize(pw, ph); water.setSize(pw, ph, [.35, .5, .6][qual]); cam.aspect = w / h; fov() }
   let baseFov = 58; function fov() { const a = W / Hh; cam.fov = a < 1 ? Math.min(84, 2 * Math.atan(Math.tan(baseFov * Math.PI / 360) * Math.min(1.75, 1.22 / a)) * 180 / Math.PI) : baseFov; cam.updateProjectionMatrix() }
   addEventListener('resize', () => setTimeout(resize, 60)); on.quality = () => { qual = (qual + 1) % 3; save.q = qual; scale = 1; persist(); resize() }
   on.upgrade = () => { if (boat.paint !== save.paint) boat.setPaint(save.paint); water.u.uSeeThrough.value = save.up.includes('polar') ? .55 : 1 }; on.upgrade()
-  await setTime('dusk'); await texturesReady(); resize(); bar.style.width = '94%'; mute(save.mute)
+  await setTime(tod); await texturesReady(); resize(); bar.style.width = '94%'; mute(save.mute)
   // lure pictures, rendered once
   { const S = 224, H = 170, rt = new THREE.WebGLRenderTarget(S, H, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, S / H, .01, 5); sc.environment = scene.environment; sc.environmentIntensity = 1.5; const d = new THREE.DirectionalLight(0xfff2dd, 4.5); d.position.set(1, 2, 1.4); sc.add(d); const px = new Uint8Array(S * H * 4), cv = document.createElement('canvas'); cv.width = S; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(S, H); hud.icons = {}; for (const t of TACKLE) { const m = lureModel(t.id); m.rotation.set(.18, Math.PI / 2 + .55, .12); sc.add(m); m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m), q = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); const dist = Math.max(z.x / (S / H), z.y) / 2 / Math.tan(12 * Math.PI / 180) * 1.12 + z.z / 2; c.position.set(q.x, q.y + dist * .12, q.z + dist); c.lookAt(q); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, c); r.readRenderTargetPixels(rt, 0, 0, S, H, px); for (let j = 0; j < H; j++) for (let i = 0; i < S; i++) { const a = ((H - 1 - j) * S + i) * 4, o = (j * S + i) * 4; for (let k = 0; k < 3; k++) { const v = px[a + k] / 255; im.data[o + k] = Math.pow(Math.min(1, v * 1.25 / (v * .35 + 1)), 1 / 2.2) * 255 } im.data[o + 3] = px[a + 3] } x.putImageData(im, 0, 0); hud.icons[t.id] = cv.toDataURL('image/png'); sc.remove(m) } rt.dispose(); r.setRenderTarget(null) }
 
   // ---- modes
   const chase = { yaw: boat.h, pitch: .235, off: 0, t: 9 }; const C = new THREE.Vector3(), L = new THREE.Vector3(); let shopT = 0
   on.look = (dx, dy) => { if (hud.mode === 'fish') fishing.look(dx, dy); else if (hud.mode === 'drive') { chase.off -= dx * .006; chase.pitch = clamp(chase.pitch + dy * .004, .03, .75); chase.t = 0 } }
-  on.reset = () => { Object.assign(save, structuredClone(fresh)); persist(); location.reload() }; on.fish = () => { if (duty.st === 'chase') { hud.toast('The warden wants a word first.'); return } if (hud.mode !== 'drive' || depth(boat.pos.x, boat.pos.z) < .6) return; hud.mode = 'fish'; boat.v *= .3; fishing.enter(); hud.refresh() }
+  on.reset = () => { save = structuredClone(fresh); persist(); location.reload() }; on.travel = to => { hud.letGo(); save.place = to; save.go = 1; persist(); root.append(fade); fade.style.opacity = 1; setTimeout(() => location.reload(), 450) }; on.fish = () => { if (duty.st === 'chase') { hud.toast('The warden wants a word first.'); return } if (hud.mode !== 'drive' || depth(boat.pos.x, boat.pos.z) < .6) return; hud.mode = 'fish'; boat.v *= .3; fishing.enter(); hud.refresh() }
   on.drive = () => { fishing.exit(); hud.mode = 'drive'; chase.yaw = boat.h; chase.off = 0; hud.refresh(); hud.coach('drive') }
   on.time = async k => { root.append(fade); fade.style.opacity = 1; await new Promise(r => setTimeout(r, 450)); await setTime(k); fade.style.opacity = 0; setTimeout(() => fade.remove(), 600) }
   on.shop = () => { hud.mode = 'shop'; shopT = 0; engine(0, 0); hud.refresh(); hud.openShop(); hud.onClose = () => { hud.mode = 'drive'; hud.refresh() } }
   const fade = document.createElement('div'); fade.style.cssText = 'position:absolute;inset:0;background:#081c22;opacity:0;transition:opacity .45s'
   // ---- title
-  const title = document.createElement('div'); title.id = 'title'; title.innerHTML = `<div class="logo">Fish On!</div><div class="bot"><div class="times">${Object.entries(PRESETS).map(([k, p]) => `<button data-k="${k}" class="${k === tod ? 'act' : ''}">${p.label}<span>${p.clock}</span></button>`).join('')}</div><button id="play">Go fishing</button></div>`
+  const title = document.createElement('div'); title.id = 'title'; title.innerHTML = `<div class="logo">Fish On!</div><div class="bot"><div class="times">${Object.entries(PRESETS).map(([k, p]) => `<button data-k="${k}" class="${k === tod ? 'act' : ''}">${p.label}<span>${p.clock}</span></button>`).join('')}</div><div class="water"><button class="${SEA ? '' : 'act'}">Lake<span>${SEA ? 'bass, pike, trout' : 'you are here'}</span></button><button class="${SEA ? 'act' : ''}" ${SEA || save.sea ? '' : 'disabled'}>Ocean<span>${SEA ? 'you are here' : save.sea ? 'marlin, tuna, sharks' : `opens at $${OCEAN_AT}`}</span></button></div><button id="play">Go fishing</button></div>`
   root.insertBefore(title, loadEl); title.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { initAudio(); title.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('act', x === b)); await on.time(b.dataset.k); root.append(title) })
+  title.querySelectorAll('.water button').forEach((b, i) => { b.onclick = () => { if (SEA !== !!i) { on.travel(i ? 'ocean' : 'lake'); save.go = 0; persist() } } })
   title.querySelector('#play').onclick = () => { initAudio(); title.style.opacity = 0; title.style.pointerEvents = 'none'; setTimeout(() => title.remove(), 700); hud.h.hidden = false; hud.mode = 'drive'; chase.yaw = boat.h; hud.refresh(); setTimeout(() => hud.coach('drive'), 1200); const j = JOBS[save.job]; if (j) setTimeout(() => { if (hud.mode === 'drive' && !hud.sheet) hud.toast(`Sully's job board: ${j.t}. Pays $${j.pay}.`, 6000) }, 7600) }
 
   // glide between camera setups instead of cutting
@@ -77,7 +84,7 @@ async function start() {
   function aim(dt) {
     if (hud.mode === 'title') { const t = clock * .035, a = -2.55 + Math.sin(t) * .22; C.set(boat.pos.x + Math.sin(a + 3.3) * 7.6, 1.55 + Math.sin(t * 1.3) * .2, boat.pos.z + Math.cos(a + 3.3) * 7.6 + 1.5); L.set(boat.pos.x - 1.2, 1.35, boat.pos.z - 1); if (W / Hh < 1) L.x += 1; cam.position.copy(C); cam.lookAt(L) }
     else if (hud.mode === 'shop') { shopT += dt; const e = 1 - Math.exp(-shopT * 1.6); C.set(lerp(3.5, -2.4, e), place.shopY + 1.75, lerp(252, 257.6, e)); L.set(lerp(0, W / Hh > 1.1 ? -4.6 : 1.4, e), place.shopY + (W / Hh > 1.1 ? 1.5 : -1.2), 267); cam.position.copy(C); cam.lookAt(L) }
-    else if (hud.mode === 'drive') { chase.t += dt; if (chase.t > 1.6 && Math.abs(boat.v) > 1.5) chase.off = damp(chase.off, 0, 1.4, dt); chase.yaw += wrapPi(boat.h - chase.yaw) * (1 - Math.exp(-3.2 * dt)); const y = chase.yaw + chase.off, sp = Math.abs(boat.v), d = lerp(6.9, 8.6, clamp(sp / 17)) * (W / Hh < 1 ? 1.12 : 1), cp = Math.cos(chase.pitch); C.set(boat.pos.x - Math.sin(y) * d * cp, .95 + Math.sin(chase.pitch) * d + .55, boat.pos.z - Math.cos(y) * d * cp); C.y = Math.max(C.y, height(C.x, C.z) + .8, .6); cam.position.copy(C); L.set(boat.pos.x + Math.sin(y) * 3, 1.05, boat.pos.z + Math.cos(y) * 3); cam.lookAt(L); const sk = clamp((sp - 9) / 8) * .012; cam.rotateZ(boat.vh * .035 + Math.sin(clock * 23) * sk * .4); cam.position.y += Math.sin(clock * 19) * sk; const bf = 58 + clamp(sp / 17) * 9; if (Math.abs(bf - baseFov) > .05) { baseFov = bf; fov() } return }
+    else if (hud.mode === 'drive') { chase.t += dt; if (chase.t > 1.6 && Math.abs(boat.v) > 1.5) chase.off = damp(chase.off, 0, 1.4, dt); chase.yaw += wrapPi(boat.h - chase.yaw) * (1 - Math.exp(-3.2 * dt)); const y = chase.yaw + chase.off, sp = Math.abs(boat.v), d = lerp(6.9, 8.6, clamp(sp / 17)) * (W / Hh < 1 ? 1.12 : 1), cp = Math.cos(chase.pitch); C.set(boat.pos.x - Math.sin(y) * d * cp, .95 + Math.sin(chase.pitch) * d + .55, boat.pos.z - Math.cos(y) * d * cp); C.y = Math.max(C.y, height(C.x, C.z) + .8, .6); cam.position.copy(C); L.set(boat.pos.x + Math.sin(y) * 3, 1.05, boat.pos.z + Math.cos(y) * 3); cam.lookAt(L); const sk = clamp((sp - 9) / 8) * .012; cam.rotateZ(boat.vh * .035 + Math.sin(clock * 23) * sk * .4); cam.position.y += Math.sin(clock * 19) * sk; if (SEA) cam.position.y = Math.max(cam.position.y + seaY(boat.pos.x, boat.pos.z) * .7, seaY(C.x, C.z) + .55); const bf = 58 + clamp(sp / 17) * 9; if (Math.abs(bf - baseFov) > .05) { baseFov = bf; fov() } return }
     else if (hud.mode === 'scene') { duty.aim(C, L, dt, W / Hh); cam.position.copy(C); cam.lookAt(L) }
     const z = hud.mode === 'fish' ? fishing.zoom : 58; if (Math.abs(baseFov - z) > .02) { baseFov = z; fov() }
   }
@@ -92,18 +99,21 @@ async function start() {
     if (hud.mode === 'fish') fishing.update(paused ? 0 : dt, inp, tod); camera(dt); cam.updateMatrixWorld(true)
     if (hud.mode === 'drive' && boat.v < .8 && clock > 12 && spotNear()) hud.coach('anchor')
     if (!paused) { school.update(dt, cam, boat, fishing.lure, tod); life.update(dt, cam, boat, school, hud.mode); fx.update(dt); const fc = hud.mode === 'fish' ? L.copy(boat.pos).addScaledVector(cam.getWorldDirection(C), 16) : boat.pos; rip.update(dt, fc) }
-    env.update(paused ? 0 : dt, hud.mode === 'title' || hud.mode === 'shop' ? L.set(cam.position.x, 0, cam.position.z) : boat.pos); world.update(dt, cam)
+    place.update(clock); if (SEA && !paused) edge(dt); env.update(paused ? 0 : dt, hud.mode === 'title' || hud.mode === 'shop' ? L.set(cam.position.x, 0, cam.position.z) : boat.pos); world.update(dt, cam)
   }
+  // open sea has no shore to stop you, so the boat eases to a halt at the edge of the chart
+  let warned = 0; const edge = dt => { warned -= dt; const p = boat.pos, ox = Math.max(0, Math.abs(p.x) - 430) * Math.sign(p.x), oz = Math.min(0, p.z + 495); if (!ox && !oz) return; p.x -= ox * Math.min(1, dt * 1.5); p.z -= oz * Math.min(1, dt * 1.5); boat.v *= Math.exp(-dt * .9); if (warned <= 0) { warned = 9; hud.toast('That is the edge of the chart. Turn back toward the gold rings.') } }
   const spotNear = () => hud.el.place.querySelector('b').textContent !== 'Open water'
   const hideM = [line.m, fishing.lureG]
   function draw() { r.info.reset(); hideM[2] = fishing.rod.g; hideM[3] = fishing.cm || fishing.lureG; hideM[4] = hud.mode === 'fish' ? boat.motor : fishing.lureG; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = qual > 0 || frame % 2 === 0; frame++; water.renderMirror(scene, cam, [...new Set(hideM)]); pipe.render(scene, over, cam, water, { rays: qual > 0 })
-    const s = fishing.state, el = hud.camEl(); if (el) { const b = el.getBoundingClientRect(), k = canvas.width / W, F = fishing, fight = s === 'fight', bob = F.tk.mode === 'bob'; const foc = fight ? F.mesh.position : L.set(F.lure.x, bob ? F.ly ?? -.5 : F.lure.y, F.lure.z); lc.q.m.material.uniforms.e.value = PRESETS[tod].exposure * 2.1; lc.render(scene, world, foc, F.foot, fight ? F.f.m : .22, fight ? null : F.f, lastDt, { x: b.left * k, y: b.top * k, w: b.width * k, h: b.height * k, r: 13 * k }, canvas.width, canvas.height, [fishing.rod.g, boat.g]) } else lc.on = false }
+    const s = fishing.state, el = hud.camEl(); if (el) { const b = el.getBoundingClientRect(), k = canvas.width / W, F = fishing, fight = s === 'fight', bob = F.tk.mode === 'bob'; const foc = fight ? L.set(F.mesh.position.x, F.fy, F.mesh.position.z) : L.set(F.lure.x, bob ? F.ly ?? -.5 : F.lure.y, F.lure.z); lc.q.m.material.uniforms.e.value = PRESETS[tod].exposure * 2.1; lc.render(scene, world, foc, F.foot, fight ? F.f.m : .22, fight ? null : F.f, lastDt, { x: b.left * k, y: b.top * k, w: b.width * k, h: b.height * k, r: 13 * k }, canvas.width, canvas.height, [fishing.rod.g, boat.g]) } else lc.on = false }
   let last = performance.now(), raf; function loop(t) { raf = requestAnimationFrame(loop); const ms = t - last; last = t; tick(Math.min(ms / 1000, .05))
     // drop or raise resolution to hold a smooth frame rate
     if (ms < 200) { tms += ms; if (++tn >= 50) { const a = tms / tn; tms = tn = 0; if (a > 30 && scale <= .551 && qual > 0) { qual--; scale = .8; resize(); slow = 20 } else if (a > 24 && scale > .55) { scale = Math.max(.55, scale * (a > 34 ? .8 : .9)); resize(); slow = 6 } else if (a < 17.2 && scale < 1 && --slow < 0) { scale = Math.min(1, scale * 1.06); resize(); slow = 8 } } }
     if (!window.noDraw) draw() }
   document.addEventListener('visibilitychange', () => { const h = document.hidden; suspend(h); if (!dev || dev2) { cancelAnimationFrame(raf); if (!h) { last = performance.now(); raf = requestAnimationFrame(loop) } } })
   tick(.016); r.compile(scene, cam); r.compile(over, cam); draw(); bar.style.width = '100%'; loadEl.style.opacity = 0; loadEl.style.pointerEvents = 'none'; setTimeout(() => loadEl.remove(), dev ? 0 : 900)
+  if (save.go) { save.go = 0; persist(); title.querySelector('#play').onclick() }
   if (dev) window.HT = height
   if (dev) window.G = { ...G, duty, sfx, engine, dragSound, lc, life, ui: hud, fishing, tick, draw, setTime, r, THREE, chase, U, pipe, water, rip, place, fishMesh, title, on, step: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt) }, view: (x, y, z, a, b, c) => { cam.position.set(x, y, z); cam.lookAt(a, b, c); cam.updateMatrixWorld(true); world.update(1, cam, true); draw() } }; if (!dev || dev2) raf = requestAnimationFrame(loop)
   window.ready = true

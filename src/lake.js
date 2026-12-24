@@ -1,11 +1,12 @@
-// The lake itself: shape, depth and named places. Pure data, shared by terrain, map, sonar and fish.
+// The lake and the ocean: shape, depth and named places. Pure data, shared by terrain, map, sonar and fish.
+import { SEA } from './place.js'
 import { fbm, noise, clamp, smooth, lerp } from './util.js'
-export const SIZE = 800, N = 512, CELL = SIZE / N
+export const SIZE = SEA ? 1200 : 800, N = 512, CELL = SIZE / N
 const water = [[0, 60, 150], [20, -90, 135], [-120, -20, 105], [140, 40, 110], [150, -120, 85], [-150, -165, 70], [-215, 40, 62], [215, 130, 58], [0, 205, 75], [-95, 170, 62], [55, -225, 58]]
 const islands = [[62, -28, 30, 1], [-62, -108, 15, 1], [128, -205, 12, 1]]
 const HUMP = [-55, 58, 34]
 // places with fish-holding cover; radius is where the cover grows
-export const SPOTS = [
+const LAKE_SPOTS = [
   { id: 'reeds', name: 'Heron Reeds', x: -232, z: 52, r: 58, type: 'reeds', tip: 'Thick cattails. Bass and bluegill tuck in tight.' },
   { id: 'lily', name: 'Lily Cove', x: 228, z: 140, r: 52, type: 'lily', tip: 'Pads for days. Bring a frog.' },
   { id: 'timber', name: 'Old Timber', x: -165, z: -195, r: 55, type: 'timber', tip: 'Sunken logs and brush. Crappie country.' },
@@ -16,10 +17,47 @@ export const SPOTS = [
   { id: 'deep', name: 'The Deep Hole', x: 10, z: -130, r: 45, type: 'deep', tip: 'Forty feet of cold water. Trout high, catfish low.' },
   { id: 'shop', name: "Sully's Bait & Tackle", x: 0, z: 252, r: 26, type: 'shop', tip: 'Lures, live bait and gear.' },
 ]
-export const NOWAKE = [{ x: 0, z: 222, r: 40 }, { x: 210, z: -14, r: 66 }]
+const SEA_SPOTS = [
+  { id: 'jetty', name: 'Lighthouse Jetty', x: 88, z: 160, r: 40, type: 'jetty', tip: 'Tumbled rock and moving water. Snapper and barracuda hold tight to it.' },
+  { id: 'key', name: 'Palm Key', x: -165, z: 35, r: 84, type: 'flats', tip: 'White sand and seagrass. Barracuda hunt here, and blacktip sharks cruise the edges.' },
+  { id: 'reef', name: 'Coral Gardens', x: 185, z: -55, r: 74, type: 'reef', tip: 'Living coral in clear water. Snapper, grouper and barracuda.' },
+  { id: 'wreck', name: 'Wreck of the Mary Gale', x: -45, z: -95, r: 40, type: 'wreck', tip: 'Big grouper live inside. Sharks know it too.' },
+  { id: 'weed', name: 'The Weed Line', x: -230, z: -215, r: 66, type: 'weedline', tip: 'Mahi hide under the floating weed. Sailfish patrol outside it.' },
+  { id: 'drop', name: 'The Drop-Off', x: 50, z: -225, r: 66, type: 'drop', tip: 'The floor falls away here. Tuna, mahi and sailfish.' },
+  { id: 'canyon', name: 'Blue Canyon', x: -60, z: -400, r: 90, type: 'canyon', tip: 'Two hundred and fifty feet of blue. Marlin and giant tuna.' },
+  { id: 'bank', name: 'Shark Bank', x: 170, z: -345, r: 78, type: 'bank', tip: 'Hammerheads and great whites. Bring your biggest rod.' },
+  { id: 'shop', name: "Sully's Harbor", x: 0, z: 252, r: 26, type: 'shop', tip: 'Bait, big rods and a place to sell the catch.' },
+]
+export const SPOTS = SEA ? SEA_SPOTS : LAKE_SPOTS
+export const NOWAKE = SEA ? [{ x: 0, z: 222, r: 46 }, { x: 185, z: -55, r: 52 }] : [{ x: 0, z: 222, r: 40 }, { x: 210, z: -14, r: 66 }]
+export const JETTY = [64, 262, 86, 166]
+export const WRECK = { x: -45, z: -95, h: .7 }
 export const DOCK = { x: 0, z: 244 }                 // where the boat ties up
 const smin = (a, b, k) => { const h = clamp(.5 + .5 * (b - a) / k); return lerp(b, a, h) - k * h * (1 - h) }
+const segD = (x, z, [a, b, c, d]) => { const t = clamp(((x - a) * (c - a) + (z - b) * (d - b)) / ((c - a) ** 2 + (d - b) ** 2)); return Math.hypot(x - a - (c - a) * t, z - b - (d - b) * t) }
+export const jettyD = (x, z) => segD(x, z, JETTY)
+const keys = [[-165, 35, 46], [-262, 112, 24], [196, 44, 17], [-345, -40, 15]]
+function seaH(x, z) {
+  const X = Math.abs(x), rough = smooth(45, 120, X)
+  let s = 252 - z + (fbm(x * .008 + 3, 1.7, 3) * 70 - 6) * rough + fbm(x * .05, z * .05, 3) * 7 * smooth(30, 80, X)
+  s = Math.min(s, Math.hypot((x - 380) * .8, z - 205) - 105 + fbm(x * .02, z * .02, 3) * 40)
+  for (const [a, b, r] of keys) s = Math.min(s, Math.hypot(x - a, (z - b) * 1.25) - r + fbm(x * .035 + a, z * .035, 3) * 16)
+  const jd = jettyD(x, z) - 4.6 + noise(x * .2, z * .2) * .9; s = Math.min(s, jd)
+  if (s > 0) {
+    let D = 7 * (1 - Math.exp(-s / 52)) + 5 * smooth(60, 230, s)
+    if (jd < 30) D = Math.max(D, 5 * (1 - Math.exp(-jd / 7)))
+    D = lerp(D, 3.7 + fbm(x * .05, z * .05, 3) * 2.2, .92 * smooth(92, 42, Math.hypot(x - 185, z + 55)))
+    const k = smooth(-150, -290, z + fbm(x * .01, z * .01, 3) * 80); D += k * 44 + 26 * smooth(120, 20, Math.hypot(x + 60, z + 400))
+    D = lerp(D, 8 + fbm(x * .04, z * .04, 3) * 4, smooth(100, 26, Math.hypot(x - 170, z + 345)))
+    D += fbm(x * .03, z * .03, 3) * 2 * smooth(8, 60, s) + fbm(x * .16, z * .16, 2) * .25 * smooth(2, 12, s)
+    return -Math.max(D, Math.min(s * .08, .6)) - .02
+  }
+  const t = -s; let h = 1.25 * (1 - Math.exp(-t / 8)) + Math.pow(Math.max(0, t - 14), 1.1) * .06 * smooth(50, 130, X + Math.max(0, 250 - z)) + fbm(x * .06, z * .06, 3) * .8 * smooth(4, 20, t)
+  if (z > 330) h += (z - 330) * .12
+  return Math.max(h, .02 + t * .04)
+}
 function rawH(x, z) {
+  if (SEA) return seaH(x, z)
   let d = 1e9
   for (const [a, b, r] of water) d = smin(d, Math.hypot(x - a, z - b) - r, 34)
   let s = -d + fbm(x * .013 + 5, z * .013, 4) * 40 + fbm(x * .06, z * .06 + 9, 3) * 7
@@ -47,7 +85,7 @@ export function height(x, z) {
   return (H[k] * (1 - f) + H[k + 1] * f) * (1 - g) + (H[k + N + 1] * (1 - f) + H[k + N + 2] * f) * g
 }
 // private docks: walk east until we hit the bank
-export const CABINS = [-62, -16, 34].map(z => { let x = 150; while (height(x, z) < 0 && x < 330) x += .5; return [x, z] })
+export const CABINS = (SEA ? [] : [-62, -16, 34]).map(z => { let x = 150; while (height(x, z) < 0 && x < 330) x += .5; return [x, z] })
 export const depth = (x, z) => Math.max(0, -height(x, z))
 // distance to shore in metres (chamfer transform), negative on land
 export const SHORE = (() => {

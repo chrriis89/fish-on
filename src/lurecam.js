@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { U } from './env.js'
 import { FSQuad, FS_V } from './water.js'
 import { depth } from './lake.js'
+import { seaY } from './sea.js'
 import { clamp, damp } from './util.js'
 export class LureCam {
   constructor(r) {
@@ -13,10 +14,10 @@ export class LureCam {
   // focus: what to look at. from: angler side. len: subject length. other: fish that is following
   render(scene, world, focus, from, len, other, dt, rect, W, H, hide) {
     const w = Math.round(rect.w), h = Math.round(rect.h); if (w < 8) return; if (this.rt.width !== w || this.rt.height !== h) { this.rt.setSize(w, h); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.q.m.material.uniforms.s.value.set(w, h) }
-    const dx = from.x - focus.x, dz = from.z - focus.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = .55 + len * 1.15, bot = depth(focus.x, focus.z)
-    const x = focus.x + ux * k * .75 - uz * k * .8, z = focus.z + uz * k * .75 + ux * k * .8, y = clamp(focus.y + .10 + len * .1, -depth(x, z) + .16, -.16), e = this.on ? 5 : 1e6
+    const dx = from.x - focus.x, dz = from.z - focus.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L, k = .55 + len * (len > 1.2 ? .85 : 1.15), sy = seaY(focus.x, focus.z), bot = depth(focus.x, focus.z)
+    const x = focus.x + ux * k * .75 - uz * k * .8, z = focus.z + uz * k * .75 + ux * k * .8, y = clamp(focus.y + .10 + len * .1, -depth(x, z) + .16, -.16) + sy, e = this.on ? 5 : 1e6
     const tx = other ? focus.x * .55 + other.x * .45 : focus.x, tz = other ? focus.z * .55 + other.z * .45 : focus.z; const p = this.p, t = this.t
-    p.set(damp(p.x, x, e, dt), damp(p.y, y, e, dt), damp(p.z, z, e, dt)); t.set(damp(t.x, tx, e * 1.6, dt), damp(t.y, clamp(focus.y, -bot, .5), e * 1.6, dt), damp(t.z, tz, e * 1.6, dt)); this.on = true
+    p.set(damp(p.x, x, e, dt), damp(p.y, y, e, dt), damp(p.z, z, e, dt)); t.set(damp(t.x, tx, e * 1.6, dt), damp(t.y, clamp(focus.y, -bot, .5) + sy, e * 1.6, dt), damp(t.z, tz, e * 1.6, dt)); this.on = true
     if (this.n++ % 2 === 0 || !dt) { // every other frame is plenty for a view this size
       this.cam.position.copy(p); this.cam.lookAt(t); this.cam.updateMatrixWorld(true); const off = []; for (const o of [world.impMesh, ...world.forest_, ...hide]) if (o && o.visible) { o.visible = false; off.push(o) }
       const auto = this.r.shadowMap.needsUpdate; this.r.shadowMap.needsUpdate = false; U.uDeep.value = 1; this.r.setRenderTarget(this.rt); this.r.clear(); this.r.render(scene, this.cam); U.uDeep.value = 0; this.r.shadowMap.needsUpdate = auto; for (const o of off) o.visible = true

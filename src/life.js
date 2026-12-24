@@ -5,8 +5,11 @@ import { body } from './lures.js'
 import { patch } from './env.js'
 import { fishMesh } from './fish.js'
 import { SPOTS, depth } from './lake.js'
-import { clamp, damp, wrapPi } from './util.js'
+import { clamp, lerp, damp, wrapPi } from './util.js'
 import { sfx } from './audio.js'
+import { SEA } from './place.js'
+import { seaY } from './sea.js'
+import { seaGeo } from './seafish.js'
 
 const ball = (x, y, z) => { const g = new THREE.SphereGeometry(1, 18, 12); g.scale(x, y, z); return g }
 
@@ -31,11 +34,11 @@ export class Life {
     for (const s of [-1, 1]) { w([0, 0, .16], [s * .42, .05, .12], [0, 0, -.12]); w([s * .42, .05, .12], [s * .40, .05, -.08], [0, 0, -.12]); w([s * .42, .05, .12], [s * .95, 0, -.10], [s * .40, .05, -.08]) }
     w([0, .03, .38], [.055, 0, 0], [-.055, 0, 0]); w([.055, 0, 0], [0, 0, -.42], [-.055, 0, 0]); w([0, 0, -.22], [.09, 0, -.46], [-.09, 0, -.46])
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals()
-    const m = patch(new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: .9, side: THREE.DoubleSide }), { v: '{float id=float(gl_InstanceID);float b=smoothstep(-.2,.5,sin(uTime*.35+id*1.7));float f=sin(uTime*(8.5+mod(id,3.))+id*2.3)*(.12+.60*b)+.10;transformed.y+=abs(position.x)*f*(.7+abs(position.x)*.5);}', vp: 'uniform float uTime;', key: 'bird' })
+    const m = patch(new THREE.MeshStandardMaterial({ color: SEA ? 0xe9ecec : 0x2a2724, roughness: .9, side: THREE.DoubleSide }), { v: '{float id=float(gl_InstanceID);float b=smoothstep(-.2,.5,sin(uTime*.35+id*1.7));float f=sin(uTime*(8.5+mod(id,3.))+id*2.3)*(.12+.60*b)+.10;transformed.y+=abs(position.x)*f*(.7+abs(position.x)*.5);}', vp: 'uniform float uTime;', key: 'bird' })
     this.birds = new THREE.InstancedMesh(g, m, 16); this.birds.frustumCulled = false; scene.add(this.birds); this.o = new THREE.Object3D()
     // mallards, in small family groups by the shallows
     this.ducks = []; const dr = duckModel(false), he = duckModel(true)
-    for (const id of ['reeds', 'lily', 'cabins', 'shop']) {
+    for (const id of SEA ? [] : ['reeds', 'lily', 'cabins', 'shop']) {
       const s = SPOTS.find(q => q.id === id); let x = s.x, z = s.z, g = 0
       while (g++ < 60) { const a = g * 2.4, r = 6 + g * .7; x = s.x + Math.cos(a) * r; z = s.z + Math.sin(a) * r; if (depth(x, z) > .5 && depth(x, z) < 3) break }
       const lead = { hx: x, hz: z, x, z, h: g, tx: x, tz: z, wait: 0 }
@@ -46,6 +49,8 @@ export class Life {
     const wm = new THREE.MeshStandardMaterial({ color: 0xdfeef2, transparent: true, opacity: .35, side: THREE.DoubleSide, roughness: .2 })
     this.flies = [0, 1, 2].map(i => { const q = new THREE.Group(); q.add(k.group(false)); const wings = [-1, 1].map(s => { const u = new THREE.Group(); for (const z of [.010, -.004]) { const e = new THREE.Mesh(new THREE.CircleGeometry(.5, 14), wm); e.scale.set(.044, .009, 1); e.rotation.x = -Math.PI / 2; e.position.set(s * .024, .003, z); u.add(e) } q.add(u); return u }); q.scale.setScalar(1.5); scene.add(q); return { q, wings, p: new THREE.Vector3(), to: new THREE.Vector3(), t: 0, i } })
     this.rise = 3; this.leap = null
+    // a pod of dolphins that comes to play around a moving boat
+    if (SEA) { const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .22, envMapIntensity: 1.1, side: THREE.DoubleSide }), g = seaGeo('dolphin'); this.pod = [0, 1, 2, 3].map(i => { const o = new THREE.Mesh(g, m); o.scale.setScalar((2.2 + i * .12) / .643); o.castShadow = true; o.rotation.order = 'YXZ'; o.visible = false; scene.add(o); return { o, s: [-3.4, 3.9, -5.6, 6.4][i], lag: [2.5, -.5, -3, 4][i], p: i * .27, u: 0 } }); this.podT = 14; this.podOn = 0; this.pp = new THREE.Vector3(); this.ph = 0 }
   }
   update(dt, cam, boat, school, mode) {
     this.t += dt; const t = this.t, o = this.o
@@ -57,9 +62,22 @@ export class Life {
       d.v = damp(d.v, go, 2, dt); if (go) d.h += clamp(wrapPi(Math.atan2(dx, dz) - d.h), -1, 1) * Math.min(1, dt * 1.8); d.x += Math.sin(d.h) * d.v * dt; d.z += Math.cos(d.h) * d.v * dt; if (!d.i) { L.x = d.x; L.z = d.z; L.h = d.h }
       d.o.visible = bd < 90; d.o.position.set(d.x, .012 + Math.sin(t * 2 + d.r * 9) * .006, d.z); d.o.rotation.set(Math.sin(t * 1.3 + d.r * 7) * .03, d.h, Math.sin(t * 1.7 + d.r * 5) * .04); d.r2 = (d.r2 || 0) - dt; if (bd < 40 && d.v > .1 && d.r2 < 0) { d.r2 = .3; this.fx.rip.drop(d.x, d.z, .16, -.022) }
     }
-    const fish = mode === 'fish'; for (const f of this.flies) { f.q.visible = fish; if (!fish) { f.t = -1; continue } if (f.t < 0) { f.p.copy(cam.position); f.p.y += 1; f.t = 0 } f.t -= dt; if (f.t <= 0) { f.t = .7 + Math.random() * 2.6; boat.local((Math.random() - .5) * 4.4, 0, 4.2 + Math.random() * 3.5, f.to); f.to.y = .5 + Math.random() * 1.3 } const px = f.p.x, pz = f.p.z; f.p.lerp(f.to, 1 - Math.exp(-3.4 * dt)); f.q.position.copy(f.p); f.q.position.y += Math.sin(t * 7 + f.i) * .012; const mx = f.p.x - px, mz = f.p.z - pz; if (Math.hypot(mx, mz) > .3 * dt) f.q.rotation.y = Math.atan2(mx, mz); f.wings.forEach((w, s) => { w.rotation.z = Math.sin(t * 150 + s * Math.PI) * .5 }) }
+    if (SEA) this.dolphins(dt, boat, mode)
+    const fish = mode === 'fish' && !SEA; for (const f of this.flies) { f.q.visible = fish; if (!fish) { f.t = -1; continue } if (f.t < 0) { f.p.copy(cam.position); f.p.y += 1; f.t = 0 } f.t -= dt; if (f.t <= 0) { f.t = .7 + Math.random() * 2.6; boat.local((Math.random() - .5) * 4.4, 0, 4.2 + Math.random() * 3.5, f.to); f.to.y = .5 + Math.random() * 1.3 } const px = f.p.x, pz = f.p.z; f.p.lerp(f.to, 1 - Math.exp(-3.4 * dt)); f.q.position.copy(f.p); f.q.position.y += Math.sin(t * 7 + f.i) * .012; const mx = f.p.x - px, mz = f.p.z - pz; if (Math.hypot(mx, mz) > .3 * dt) f.q.rotation.y = Math.atan2(mx, mz); f.wings.forEach((w, s) => { w.rotation.z = Math.sin(t * 150 + s * Math.PI) * .5 }) }
     // rings, and now and then a leap, wherever there really are fish
-    this.rise -= dt; if (this.rise <= 0 && mode !== 'shop') { this.rise = 2.5 + Math.random() * 6; const L = school.near(boat.pos.x, boat.pos.z, 38).filter(f => f.st === 'cruise' && Math.hypot(f.x - boat.pos.x, f.z - boat.pos.z) > 7); const f = L[Math.random() * L.length | 0]; if (f) { this.fx.rip.drop(f.x, f.z, .2 + f.m * .3, -.09, .1); setTimeout(() => this.fx.rip.drop(f.x, f.z, .3, -.05), 260); if (Math.random() < .4 && !this.leap && f.m > .2) { const m = fishMesh(f.sp); m.scale.setScalar(f.m / .643 * 1.5); this.scene.add(m); this.leap = { m, x: f.x, z: f.z, a: Math.random() * 6.28, t: 0 }; this.fx.splash(f.x, f.z, .6); sfx.splash(.25) } } }
-    const l = this.leap; if (l) { l.t += dt / .85; const s = l.t; l.m.position.set(l.x + Math.sin(l.a) * s * 1.1, Math.sin(Math.min(1, s) * Math.PI) * .7 - .12, l.z + Math.cos(l.a) * s * 1.1); l.m.rotation.set(-1.0 + s * 2.1, l.a, Math.sin(s * 9) * .5, 'YXZ'); l.m.userData.bend.x += dt * 26; l.m.userData.bend.y = .11; if (s >= 1) { this.fx.splash(l.m.position.x, l.m.position.z, .8); sfx.splash(.35); this.scene.remove(l.m); l.m.material.dispose(); this.leap = null } }
+    this.rise -= dt; if (this.rise <= 0 && mode !== 'shop') { this.rise = 2.5 + Math.random() * 6; const L = school.near(boat.pos.x, boat.pos.z, 38).filter(f => f.st === 'cruise' && Math.hypot(f.x - boat.pos.x, f.z - boat.pos.z) > 7); const f = L[Math.random() * L.length | 0]; if (f) { this.fx.rip.drop(f.x, f.z, .2 + f.m * .3, -.09, .1); setTimeout(() => this.fx.rip.drop(f.x, f.z, .3, -.05), 260); if (Math.random() < .4 && !this.leap && f.m > .2 && f.m < 3) { const m = fishMesh(f.sp); m.scale.setScalar(f.m / .643 * (f.m > 1 ? 1 : 1.5)); this.scene.add(m); this.leap = { m, x: f.x, z: f.z, a: Math.random() * 6.28, t: 0, k: Math.max(1, f.m * 1.1) }; this.fx.splash(f.x, f.z, .6); sfx.splash(.25) } } }
+    const l = this.leap; if (l) { l.t += dt / .85 / Math.sqrt(l.k); const s = l.t; l.m.position.set(l.x + Math.sin(l.a) * s * 1.1 * l.k, Math.sin(Math.min(1, s) * Math.PI) * .7 * l.k - .12 * l.k + seaY(l.x, l.z), l.z + Math.cos(l.a) * s * 1.1 * l.k); l.m.rotation.set(-1.0 + s * 2.1, l.a, Math.sin(s * 9) * .5, 'YXZ'); l.m.userData.bend.x += dt * 26; l.m.userData.bend.y = .11; if (s >= 1) { this.fx.splash(l.m.position.x, l.m.position.z, .8); sfx.splash(.35); this.scene.remove(l.m); l.m.material.dispose(); this.leap = null } }
+  }
+  dolphins(dt, boat, mode) {
+    this.podT -= dt; const go = mode === 'drive' && boat.v > 7 && depth(boat.pos.x, boat.pos.z) > 4; if (this.podT <= 0) { if (this.podOn) { this.podOn = 0; this.podT = 30 + Math.random() * 30 } else if (go) { this.podOn = 1; this.podT = 22; this.pp.copy(boat.pos); this.ph = boat.h; for (const d of this.pod) d.u = d.p } }
+    if (this.podOn && !go && mode !== 'drive') this.podT = Math.min(this.podT, 2)
+    if (this.podOn) { const e = 1 - Math.exp(-2.2 * dt); this.pp.x += Math.sin(this.ph) * boat.v * dt; this.pp.z += Math.cos(this.ph) * boat.v * dt; this.pp.lerp(boat.pos, e); this.ph += wrapPi(boat.h - this.ph) * Math.min(1, dt * 1.6) }
+    for (const d of this.pod) {
+      const v0 = d.o.visible; if (this.podOn) d.u += dt / 1.9; else if (v0) d.u += dt / 1.9; const c = d.u % 1, air = c < .5, q = c / .5, was = d.air
+      const f = air ? (q - .5) * 2.2 : 0, x = this.pp.x + Math.cos(this.ph) * -d.s + Math.sin(this.ph) * (d.lag + 2 + f), z = this.pp.z + Math.sin(this.ph) * d.s + Math.cos(this.ph) * (d.lag + 2 + f), y = air ? Math.sin(q * Math.PI) * 1.55 - .45 : -.45 - Math.sin((c - .5) / .5 * Math.PI) * 1.1
+      d.o.visible = !!this.podOn || (v0 && !(!air && c > .7)); if (depth(x, z) < 2.5) d.o.visible = false; if (!d.o.visible) { d.air = air; continue }
+      d.o.position.set(x, y + seaY(x, z), z); d.o.rotation.set(air ? lerp(-.75, .85, q) : lerp(.55, -.6, (c - .5) / .5), this.ph + d.s * -.012, 0)
+      if (was !== undefined && was !== air) { this.fx.splash(x + Math.sin(this.ph) * (air ? .8 : 1), z + Math.cos(this.ph) * (air ? .8 : 1), air ? .7 : 1.1); if (!air) sfx.splash(.35) } d.air = air
+    }
   }
 }

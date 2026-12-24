@@ -33,7 +33,7 @@ det=worley(N,8,4)*.5+worley(N,16,5)*.3+worley(N,32,6)*.2; det=(det-det.min())/np
 def fft2(n,beta,seed,lo=1.5):
     r=np.random.default_rng(seed); f=np.fft.fftfreq(n)*n; k=np.hypot(f[:,None],f[None,:]); k[0,0]=1
     o=np.fft.ifft2(np.fft.fft2(r.standard_normal((n,n)))*k**(-beta/2)*(k>lo)).real; return ((o-o.mean())/o.std()).astype(np.float32)
-cover=fft2(1024,3.1,58,3)
+cover=gaussian_filter(fft2(1024,3.1,58,3),7,mode='wrap').astype(np.float32); cover/=cover.std() # smooth, or its fine grain is extruded into vertical streaks
 @njit(fastmath=True)
 def s3(t,x,y,z):
     n=t.shape[0]; x-=np.floor(x/n)*n; y-=np.floor(y/n)*n; z-=np.floor(z/n)*n

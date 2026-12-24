@@ -2,6 +2,8 @@
 import * as THREE from 'three'
 import { U, HAZE } from './env.js'
 import { tex } from './util.js'
+import { SEA } from './place.js'
+import { WAVE_GLSL } from './sea.js'
 const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))
 export const FS_V = 'varying vec2 vUv;void main(){vUv=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}'
 const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -38,11 +40,11 @@ export class Water {
   constructor(renderer, ripples) {
     this.r = renderer; this.rip = ripples
     this.refl = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter }); this.mcam = new THREE.PerspectiveCamera()
-    this.u = { ...U, tC: { value: null }, tD: { value: null }, tR: { value: this.refl.texture }, tN: { value: tex('waternormals.jpg', { srgb: false, aniso: 8 }) }, tS: { value: null }, uS: { value: new THREE.Vector4() }, res: { value: new THREE.Vector2() }, iVP: { value: new THREE.Matrix4() }, wind: { value: 1 }, uSeeThrough: { value: 1 } }
+    this.u = { ...U, tC: { value: null }, tD: { value: null }, tR: { value: this.refl.texture }, tN: { value: tex('waternormals.jpg', { srgb: false, aniso: 8 }) }, tS: { value: null }, uS: { value: new THREE.Vector4() }, res: { value: new THREE.Vector2() }, iVP: { value: new THREE.Matrix4() }, wind: { value: SEA ? 1.55 : 1 }, uSeeThrough: { value: 1 } }
     const mat = this.mat = new THREE.ShaderMaterial({
       uniforms: this.u, depthWrite: true, side: THREE.DoubleSide,
-      vertexShader: 'varying vec3 vWP;varying vec4 vC;void main(){vec4 w=modelMatrix*vec4(position,1.);vWP=w.xyz;gl_Position=vC=projectionMatrix*viewMatrix*w;}',
-      fragmentShader: `varying vec3 vWP;varying vec4 vC;uniform sampler2D tC,tD,tR,tN,tS;uniform vec4 uS;uniform vec2 res;uniform mat4 iVP;uniform float wind;uniform vec4 uBoat;${HAZE}
+      vertexShader: 'uniform float uTime;varying vec3 vWP;varying vec4 vC;' + WAVE_GLSL + 'void main(){vec4 w=modelMatrix*vec4(position,1.);w.y+=swell(w.xz).x*smoothstep(420.,60.,length(position.xz));vWP=w.xyz;gl_Position=vC=projectionMatrix*viewMatrix*w;}',
+      fragmentShader: `varying vec3 vWP;varying vec4 vC;uniform sampler2D tC,tD,tR,tN,tS;uniform vec4 uS;uniform vec2 res;uniform mat4 iVP;uniform float wind;uniform vec4 uBoat;${HAZE}${WAVE_GLSL}
       vec3 wpos(vec2 uv,float d){vec4 p=iVP*vec4(vec3(uv,d)*2.-1.,1.);return p.xyz/p.w;}
       vec2 nm(vec2 p){return texture2D(tN,p).xy*2.-1.;}
       void main(){
@@ -56,6 +58,7 @@ export class Water {
         n*=.085*amp*mix(1.,.42,smoothstep(20.,260.,dist));
         vec2 su=(p-uS.xy)/uS.z+.5;float foam=0.;
         if(su.x>0.&&su.y>0.&&su.x<1.&&su.y<1.){float e=uS.w;float hl=texture2D(tS,su-vec2(e,0.)).r,hr=texture2D(tS,su+vec2(e,0.)).r,hb=texture2D(tS,su-vec2(0.,e)).r,ht=texture2D(tS,su+vec2(0.,e)).r;n+=clamp(vec2(hl-hr,hb-ht)*2.6,-.7,.7);foam=texture2D(tS,su).b;}
+        ${SEA ? 'vec3 sw=swell(p);n-=sw.yz*mix(1.,.35,smoothstep(60.,420.,dist));foam+=smoothstep(.17,.36,sw.x)*smoothstep(.50,.78,texture2D(tN,p*.021+t*.004).x)*.75*smoothstep(500.,120.,dist);' : ''}
         vec3 N=normalize(vec3(n.x,1.,n.y));
         float NV=max(dot(N,V),.02);
         // refraction
@@ -63,10 +66,10 @@ export class Water {
         vec2 off=n*vec2(1.,-1.)*min(1.,th0*.8)*.55/(1.+dist*.06);off.x*=res.y/res.x;
         vec2 r1=clamp(sc+off,.001,.999);float d1=texture2D(tD,r1).r;vec3 w1=wpos(r1,d1);if(w1.y>vWP.y-.01){r1=sc;w1=w0;}
         vec3 bed=texture2D(tC,r1).rgb;float path=min(length(w1-vWP),60.);float vd=max(vWP.y-w1.y,0.);
-        vec3 ab=vec3(.205,.052,.060);vec3 T=exp(-ab*path);
+        vec3 ab=${SEA ? 'vec3(.215,.030,.017)' : 'vec3(.205,.052,.060)'};vec3 T=exp(-ab*path);
         float amb=dot(uAmbTop,vec3(.33))+dot(uSunCol,vec3(.33))*.16*clamp(uSun.y+.25,0.,1.);
-        vec3 scat=vec3(.022,.080,.086)*amb*1.0+uSunCol*vec3(.010,.032,.022)*pow(max(dot(-V,uSun),0.),3.);
-        vec3 refr=bed*T+scat*(1.-exp(-path*.085));
+        vec3 scat=${SEA ? 'vec3(.004,.062,.150)' : 'vec3(.022,.080,.086)'}*amb*1.0+uSunCol*vec3(.010,.032,.022)*pow(max(dot(-V,uSun),0.),3.);
+        vec3 refr=bed*T+scat*(1.-exp(-path*${SEA ? '.060' : '.085'}));
         // reflection
         vec2 ro=n*vec2(1.,-.55)*(.30+.9/(1.+dist*.05));vec2 ruv=vec2(sc.x,1.-sc.y)+ro*vec2(res.y/res.x,-1.)*.55;ruv=clamp(ruv,.002,.998);
         vec3 refl=texture2D(tR,ruv).rgb;
@@ -83,7 +86,7 @@ export class Water {
         c=mix(c,refr,edge*.6);
         gl_FragColor=vec4(applyHaze(c,vWP),1.);}`,
     })
-    const g = new THREE.RingGeometry(.1, 1400, 48, 24); g.rotateX(-Math.PI / 2)
+    const g = new THREE.RingGeometry(.1, 1400, SEA ? 160 : 48, SEA ? 84 : 24); if (SEA) { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y), t = (r - .1) / 1399.9, q = (.1 + 1700 * (Math.exp(t * 6.2) - 1) / (Math.exp(6.2) - 1)) / r; p.setXY(i, x * q, y * q) } } g.rotateX(-Math.PI / 2)
     this.mesh = new THREE.Mesh(g, mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = -5
   }
   setSize(w, h, k) { this.refl.setSize(Math.round(w * k), Math.round(h * k)); this.u.res.value.set(w, h) }

@@ -6,11 +6,17 @@ import { tex, rng, clamp, lerp, damp, smooth, wrapPi } from './util.js'
 import { SPECIES, LEGEND, TK } from './species.js'
 import { depth, height, shore, SPOTS } from './lake.js'
 import { Kit, at } from './build.js'
+import { SEA } from './place.js'
+import { seaY } from './sea.js'
+import { isSea, seaGeo, seaTex } from './seafish.js'
+// fish are drawn a little larger than life so small ones read on a phone; giants need no help
+export const sizeUp = m => lerp(lerp(1.7, 1.15, clamp(m / .8)), .94, smooth(1.1, 2.6, m))
 const BASE = .643 // model length in metres
 let LO
 export function setLo(a) { LO = new Uint16Array(a) }
 const gc = {}
 export function fishGeo(sp, lo) {
+  if (isSea(sp)) return seaGeo(sp, lo)
   const key = sp + !!lo; if (gc[key]) return gc[key]
   const S = SPECIES[sp], s = geom('fish'), g = new THREE.BufferGeometry(); const P = s.attributes.position, p = new Float32Array(P.count * 3)
   // back profile of the source fish, used to fold away or reshape the spiny fin
@@ -33,7 +39,7 @@ export function fishGeo(sp, lo) {
 const mc = {}
 export function fishMat(sp, inst) {
   const key = sp + !!inst; if (mc[key]) return mc[key]
-  const m = new THREE.MeshStandardMaterial({ map: tex(`fish_${sp}.jpg`), normalMap: tex('fish_n.jpg', { srgb: false }), roughness: .34, metalness: .12, envMapIntensity: 1.1, side: THREE.DoubleSide })
+  const m = isSea(sp) ? new THREE.MeshStandardMaterial({ map: seaTex(sp), vertexColors: true, roughness: SPECIES[sp].shark ? .42 : .24, metalness: SPECIES[sp].shark ? 0 : .22, envMapIntensity: 1.15, side: THREE.DoubleSide }) : new THREE.MeshStandardMaterial({ map: tex(`fish_${sp}.jpg`), normalMap: tex('fish_n.jpg', { srgb: false }), roughness: .34, metalness: .12, envMapIntensity: 1.1, side: THREE.DoubleSide })
   const uni = { uBend: { value: new THREE.Vector4(0, .02, 0, 0) } } // phase, amplitude, turn
   patch(m, { key: 'fish' + !!inst, uniforms: uni, vp: (inst ? 'attribute vec3 iS;' : 'uniform vec4 uBend;') + 'uniform float uTime;varying float vK;', v: `{vec3 sw=${inst ? 'iS' : 'uBend.xyz'};float t=clamp((.33-position.z)/.7,0.,1.3);float a=sw.y*(.12+t*t*1.15);transformed.x+=sin(sw.x-t*5.2)*a+sw.z*t*t*.20;vK=position.y;}`, fp: 'varying float vK;', fe: 'outgoingLight+=diffuseColor.rgb*pow(1.-abs(dot(normalize(vViewPosition),normal)),3.)*.10;' })
   m.userData.bend = uni.uBend.value; return mc[key] = m
@@ -48,27 +54,27 @@ export class School {
     this.R = rng(2024); this.fish = []; this.scene = scene; this.im = {}
     for (const sp in SPECIES) { const g = fishGeo(sp, true).clone(); const iS = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 3), 3); iS.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iS', iS); const m = new THREE.InstancedMesh(g, fishMat(sp, true), MAXI); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.layers.set(1); scene.add(m); this.im[sp] = m }
     const R = this.R; const place = (sp, cx, cz, r, spot, n) => { const S = SPECIES[sp]; for (let i = 0, g = 0; i < n && g < 200; g++) { const a = R() * 6.283, q = Math.sqrt(R()) * r, x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q, d = depth(x, z); if (d < .9 || d < S.depth[0] * .8) continue; const k = Math.pow(R(), 2.1); this.add(sp, x, z, lerp(S.len[0], S.len[1], k), spot); i++ } }
-    for (const s of SPOTS) { if (s.type === 'shop') { place('bluegill', 0, 226, 14, 'shop', 14); place('largemouth', 0, 228, 16, 'shop', 4); place('crappie', 4, 226, 14, 'shop', 4); continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * 2.6)) } }
-    for (const sp in SPECIES) { const w = SPECIES[sp].spots.open || 0; for (let i = 0; i < w * 12; i++) { const x = R.range(-230, 230), z = R.range(-240, 215); if (depth(x, z) > 2) place(sp, x, z, 12, null, 1 + (sp === 'bluegill' ? 3 : 0)) } }
+    for (const s of SPOTS) { if (s.type === 'shop' && SEA) { place('snapper', 0, 224, 16, 'shop', 10); place('cuda', 0, 220, 20, 'shop', 4); continue } if (s.type === 'shop') { place('bluegill', 0, 226, 14, 'shop', 14); place('largemouth', 0, 228, 16, 'shop', 4); place('crappie', 4, 226, 14, 'shop', 4); continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * (SEA ? s.r * s.r / 640 : 2.6))) } }
+    for (const sp in SPECIES) { const w = SPECIES[sp].spots.open || 0; for (let i = 0; i < w * 12; i++) { const x = SEA ? R.range(-400, 400) : R.range(-230, 230), z = SEA ? R.range(-480, 180) : R.range(-240, 215); if (depth(x, z) > 2) place(sp, x, z, 12, null, 1 + (sp === 'bluegill' ? 3 : 0)) } }
     const l = SPOTS.find(s => s.id === LEGEND.spot); this.legend = this.add(LEGEND.sp, l.x - 6, l.z - 8, LEGEND.len, l.id); this.legend.legend = true
     this.M = new THREE.Object3D()
   }
   add(sp, x, z, len, spot) { const R = this.R, S = SPECIES[sp]; const f = { sp, hx: x, hz: z, x, z, y: -1, len, m: len * .0254, spot, h: R() * 6.28, v: .2, ph: R() * 9, tgt: null, t: R() * 5, amp: .02, turn: 0, st: 'cruise', mood: R.range(.75, 1.25), cool: 0 }; f.dep = R.range(...S.depth); f.y = -Math.min(f.dep, depth(x, z) - .2); this.fish.push(f); return f }
   weight(f) { return +(SPECIES[f.sp].lb(f.len) * (f.legend ? .92 : 1)).toFixed(2) }
   near(x, z, r) { return this.fish.filter(f => !f.gone && (f.x - x) ** 2 + (f.z - z) ** 2 < r * r) }
-  steer(f, tx, ty, tz, sp, dt, k = 2.2) { const a = Math.atan2(tx - f.x, tz - f.z), d = wrapPi(a - f.h); f.turn = damp(f.turn, clamp(d, -1, 1), 5, dt); f.h += clamp(d, -1, 1) * Math.min(1, k * dt); f.v = damp(f.v, sp, 2.5, dt); f.x += Math.sin(f.h) * f.v * dt; f.z += Math.cos(f.h) * f.v * dt; f.y = damp(f.y, ty, .9 + sp, dt); f.pit = damp(f.pit || 0, clamp((ty - f.y) * -.7, -.5, .5), 3, dt) }
+  steer(f, tx, ty, tz, sp, dt, k = 2.2) { const a = Math.atan2(tx - f.x, tz - f.z), d = wrapPi(a - f.h); f.turn = damp(f.turn, clamp(d, -1, 1), 5, dt); f.h += clamp(d, -1, 1) * Math.min(1, k * dt / (1 + Math.max(0, f.m - 1) * .5)); f.v = damp(f.v, sp, 2.5, dt); f.x += Math.sin(f.h) * f.v * dt; f.z += Math.cos(f.h) * f.v * dt; f.y = damp(f.y, ty, .9 + sp, dt); f.pit = damp(f.pit || 0, clamp((ty - f.y) * -.7, -.5, .5), 3, dt) }
   update(dt, cam, boat, lure, time) {
     const n = {}; for (const sp in this.im) n[sp] = 0; const cx = cam.position.x, cz = cam.position.z
     for (const f of this.fish) {
       if (f.gone) { f.gone -= dt; if (f.gone <= 0) { f.gone = 0; f.x = f.hx; f.z = f.hz; f.st = 'cruise'; f.tgt = null; if (!f.legend) { const S = SPECIES[f.sp]; f.len = lerp(S.len[0], S.len[1], Math.pow(Math.random(), 2.1)); f.m = f.len * .0254; f.mood = lerp(.75, 1.25, Math.random()) } } continue }
       const dx = f.x - cx, dz = f.z - cz, d2 = dx * dx + dz * dz; const far = d2 > 75 * 75; f.acc = (f.acc || 0) + dt; if (far && f.acc < .5) continue; const h = Math.min(f.acc, .5); f.acc = 0
       f.cool = Math.max(0, f.cool - h)
-      if (f.st === 'cruise') { f.t -= h; if (f.t <= 0 || !f.tgt) { const R = this.R, a = R() * 6.283, r = R.range(2, 9); let x = f.hx + Math.cos(a) * r, z = f.hz + Math.sin(a) * r; if (depth(x, z) < .8) { x = f.hx; z = f.hz } f.tgt = [x, -Math.min(f.dep * R.range(.7, 1.15), Math.max(.35, depth(x, z) - .25)), z]; f.t = R.range(3, 9); f.cs = R.range(.12, .55) }
+      if (f.st === 'cruise') { f.t -= h; if (f.t <= 0 || !f.tgt) { const R = this.R, a = R() * 6.283, r = R.range(2, 9) * (f.m > 1.2 ? 2.6 : 1); let x = f.hx + Math.cos(a) * r, z = f.hz + Math.sin(a) * r; if (depth(x, z) < .8) { x = f.hx; z = f.hz } f.tgt = [x, -Math.min(f.dep * R.range(.7, 1.15), Math.max(.35, depth(x, z) - .25)), z]; f.t = R.range(3, 9); f.cs = R.range(.12, .55) * (1 + Math.min(1.6, f.m * .5) * (SEA ? 1 : 0)); if (SPECIES[f.sp].shark && R() < .6) f.tgt[1] = -.05 }
         this.steer(f, f.tgt[0], f.tgt[1], f.tgt[2], f.cs, h); const bd = Math.hypot(f.x - boat.pos.x, f.z - boat.pos.z); if (Math.abs(boat.v) > 4 && bd < 7) { f.st = 'flee'; f.t = 1.6; f.fa = Math.atan2(f.x - boat.pos.x, f.z - boat.pos.z) } }
       else if (f.st === 'flee') { f.t -= h; this.steer(f, f.x + Math.sin(f.fa) * 4, f.y - .3, f.z + Math.cos(f.fa) * 4, 3.2, h, 7); if (f.t <= 0) { f.st = 'cruise'; f.tgt = null; f.cool = Math.max(f.cool, 5) } }
-      const fl = -Math.max(.18, depth(f.x, f.z) - f.m * .18); if (f.st !== 'hooked') f.y = clamp(f.y, fl, -.12 - f.m * .12); if (f.st !== 'hooked' && depth(f.x, f.z) < .45) { f.h = Math.atan2(f.hx - f.x, f.hz - f.z); f.x += Math.sin(f.h) * .3; f.z += Math.cos(f.h) * .3 }
+      const fl = -Math.max(.18, depth(f.x, f.z) - f.m * .18); if (f.st !== 'hooked') f.y = clamp(f.y, fl, SPECIES[f.sp].shark ? -.075 * f.m : -.12 - f.m * .12); if (f.st !== 'hooked' && depth(f.x, f.z) < .45) { f.h = Math.atan2(f.hx - f.x, f.hz - f.z); f.x += Math.sin(f.h) * .3; f.z += Math.cos(f.h) * .3 }
       f.ph += h * (3 + f.v * 7); f.amp = damp(f.amp, .012 + Math.min(.055, f.v * .022), 4, h)
-      if (d2 < 48 * 48 && f.st !== 'hooked') { const m = this.im[f.sp], i = n[f.sp]; if (i < MAXI) { const o = this.M, s = f.m / BASE / SPECIES[f.sp].l * lerp(1.7, 1.15, clamp(f.m / .8)); o.position.set(f.x, f.y, f.z); o.rotation.set(f.pit || 0, f.h, 0, 'YXZ'); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.geometry.attributes.iS.setXYZ(i, f.ph, f.amp, f.turn); n[f.sp]++ } }
+      if (d2 < (f.m > 1.4 ? 8100 : 2304) && f.st !== 'hooked') { const m = this.im[f.sp], i = n[f.sp]; if (i < MAXI) { const o = this.M, s = f.m / BASE / SPECIES[f.sp].l * sizeUp(f.m); o.position.set(f.x, f.y + seaY(f.x, f.z) * Math.exp(f.y * .25), f.z); o.rotation.set(f.pit || 0, f.h, 0, 'YXZ'); o.scale.setScalar(s); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.geometry.attributes.iS.setXYZ(i, f.ph, f.amp, f.turn); n[f.sp]++ } }
     }
     for (const sp in this.im) { const m = this.im[sp]; m.count = n[sp]; m.visible = n[sp] > 0; m.instanceMatrix.needsUpdate = true; m.geometry.attributes.iS.needsUpdate = true }
   }
@@ -79,7 +85,7 @@ export class School {
     const dz = T.mode === 'top' ? Math.max(0, f.dep - 2.6) : Math.abs(lureDepth - Math.min(f.dep, bottom)); const dk = Math.exp(-dz * dz / 7); if (dk < .5) why.push(lureDepth < f.dep ? 'deeper' : 'shallower'); a *= .25 + .75 * dk
     const low = tod !== 'day'; if (T.low) a *= low ? 1.25 : .7; if (S.low) a *= low ? 1.2 : .75; if (f.sp === 'largemouth' && low) a *= 1.1
     if (T.mode === 'swim') a *= speed > .35 ? (speed > 3.6 ? .75 : 1.1) : .45; if (T.mode === 'swim' && speed <= .35) why.push('faster'); if (T.mode === 'bottom' && speed > 1.6) { a *= .5; why.push('slower') }
-    if (T.big) a *= f.len > 18 ? 1.3 : .35; const lb = this.weight(f); if (T.up && lb > T.up) { a *= Math.max(.03, Math.pow(T.up / lb, 2.2)); why.unshift('bigger') } if (f.legend) a *= id === 'frog' || id === 'swimbait' ? .42 : .04
+    if (T.big) a *= f.len > 18 ? 1.3 : .35; const lb = this.weight(f); if (T.up && lb > T.up) { a *= Math.max(.03, Math.pow(T.up / lb, 2.2)); why.unshift('bigger') } if (f.legend) a *= LEGEND.on.includes(id) ? .42 : .04
     return { a: a * f.mood, why: why[0] || 'mood' }
   }
 }

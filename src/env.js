@@ -1,6 +1,7 @@
 // Sky, sun, fog and the shared shader patches (haze, underwater light, caustics, wind).
 import * as THREE from 'three'
 import { tex } from './util.js'
+import { SEA } from './place.js'
 
 export const PRESETS = {
   dawn: { label: 'First light', sky: 'sky_dawn.jpg', sun: [0.5254, 0.1305, -0.8408], sunCol: [3.3, 1.75, 0.95], hor: [1.05, 0.72, 0.62], horSun: [2.7, 1.55, 0.85], top: [0.16, 0.24, 0.44], fog: 0.0011, mist: 1, ground: [0.20, 0.17, 0.14], exposure: 1.0, clock: '6:10 AM', temp: 61 },
@@ -8,6 +9,11 @@ export const PRESETS = {
   dusk: { label: 'Golden hour', sky: 'sky_dusk.jpg', sun: [-0.5241, 0.1478, -0.8387], sunCol: [4.3, 1.95, 0.85], hor: [1.0, 0.66, 0.62], horSun: [2.6, 1.35, 0.72], top: [0.20, 0.25, 0.50], fog: 0.00062, mist: 0.3, ground: [0.22, 0.16, 0.12], exposure: 1.05, clock: '7:35 PM', temp: 67 },
 }
 
+if (SEA) {
+  Object.assign(PRESETS.dawn, { sky: 'sky_sea_dawn.jpg', sun: [0.3398, 0.1132, -0.9337], sunCol: [3.4, 1.75, 0.95], hor: [1.10, 0.80, 0.68], horSun: [2.6, 1.55, 0.88], top: [0.17, 0.25, 0.46], fog: 0.0005, mist: .25, ground: [0.16, 0.20, 0.24], temp: 76 })
+  Object.assign(PRESETS.day, { sky: 'sky_sea_day.jpg', sun: [-0.379, 0.788, -0.4851], sunCol: [4.0, 3.75, 3.25], hor: [0.78, 1.02, 1.16], horSun: [1.05, 1.18, 1.2], top: [0.24, 0.44, 0.84], fog: 0.0003, mist: 0, ground: [0.22, 0.28, 0.28], temp: 82 })
+  Object.assign(PRESETS.dusk, { sky: 'sky_sea_dusk.jpg', sun: [-0.3064, 0.1305, -0.9429], sunCol: [4.4, 1.95, 0.85], hor: [1.05, 0.72, 0.64], horSun: [2.7, 1.35, 0.7], top: [0.20, 0.26, 0.52], fog: 0.00036, mist: 0.1, ground: [0.20, 0.18, 0.18], temp: 79 })
+}
 export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
   uFogA: { value: new THREE.Color() }, uFogB: { value: new THREE.Color() }, uFogD: { value: 0.001 }, uMist: { value: 0 },
@@ -17,14 +23,14 @@ const C = THREE.ShaderChunk
 export const HAZE = /* glsl */`
 uniform float uTime,uFogD,uMist,uClip,uDeep; uniform vec3 uSun,uSunCol,uFogA,uFogB,uAmbTop; uniform sampler2D uCaus;
 vec3 hazeCol(vec3 dir){float m=max(dot(dir,uSun),0.);return mix(uFogA,uFogB,pow(m,3.)*.75+pow(m,24.)*.25);}
-vec3 deepCol(vec3 d){float k=smoothstep(-.35,.75,d.y);return mix(vec3(.004,.030,.036),vec3(.05,.20,.20),k)*(.35+dot(uAmbTop+uSunCol*.10,vec3(.45)))+uSunCol*vec3(.05,.075,.05)*pow(max(dot(d,uSun),0.),5.);}
-vec3 applyHaze(vec3 c,vec3 wp){if(uDeep>.5){vec3 q=wp-cameraPosition;float e=length(q);float up=smoothstep(-.05,.12,wp.y);return mix(mix(c,deepCol(q/e),1.-exp(-e*vec3(.30,.15,.15))),deepCol(q/e),up*smoothstep(1.5,3.,e));}
+vec3 deepCol(vec3 d){float k=smoothstep(-.35,.75,d.y);return mix(${SEA ? 'vec3(.002,.030,.075),vec3(.05,.27,.38)' : 'vec3(.004,.030,.036),vec3(.05,.20,.20)'},k)*(.35+dot(uAmbTop+uSunCol*.10,vec3(.45)))+uSunCol*vec3(.05,.075,.05)*pow(max(dot(d,uSun),0.),5.);}
+vec3 applyHaze(vec3 c,vec3 wp){if(uDeep>.5){vec3 q=wp-cameraPosition;float e=length(q);float up=smoothstep(-.05,.12,wp.y);return mix(mix(c,deepCol(q/e),1.-exp(-e*${SEA ? 'vec3(.17,.075,.06)' : 'vec3(.30,.15,.15)'})),deepCol(q/e),up*smoothstep(1.5,3.,e));}
  vec3 v=wp-cameraPosition;float d=length(v);v/=d;
  float low=exp(-max(wp.y,0.)*.16);float f=1.-exp(-d*uFogD*(.75+low*(.5+uMist*2.2)));return mix(c,hazeCol(v),clamp(f,0.,1.));}
 vec3 underwater(vec3 c,vec3 wp){float d=-wp.y;if(d<=0.)return c;vec2 q=wp.xz+uSun.xz*d*.6;
  float k=min(texture2D(uCaus,q*.13+vec2(uTime*.021,uTime*.013)).r,texture2D(uCaus,q*.171-vec2(uTime*.017,-uTime*.023)).r);k=k*k*3.6;
  float s=clamp(uSun.y*1.6+.25,0.,1.);
- return c*exp(-d*vec3(.17,.055,.05))*(.80+k*s*1.5*exp(-d*.11)*smoothstep(0.,.35,d));}
+ return c*exp(-d*${SEA ? 'vec3(.12,.034,.022)' : 'vec3(.17,.055,.05)'})*(.80+k*s*1.5*exp(-d*.11)*smoothstep(0.,.35,d));}
 `
 C.fog_pars_vertex = 'varying vec3 vWP;'
 C.fog_vertex = `vec4 wpF=vec4(transformed,1.);

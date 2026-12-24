@@ -4,12 +4,14 @@ import { H, N, SIZE, CELL, height, shore, SPOTS, CABINS, DOCK } from './lake.js'
 import { patch, U } from './env.js'
 import { tex, rng, clamp, smooth, lerp, noise, fbm, canvasTex } from './util.js'
 import { geom, impostors } from './models.js'
+import { SEA } from './place.js'
+import { seaPlants } from './tropics.js'
 
 const M4 = THREE.Matrix4, V3 = THREE.Vector3
 const NOREFL = 1 // layer for things skipped in the mirror pass
 
 function forestDensity(x, z) { return smooth(-.35, .25, fbm(x * .014 + 3, z * .014, 3)) }
-const clearings = [[0, 285, 34], ...CABINS.map(([x, z]) => [x + 16, z, 17])]
+const clearings = [[0, 285, SEA ? 24 : 34], ...CABINS.map(([x, z]) => [x + 16, z, 17])]
 const cleared = (x, z) => { let m = 1; for (const [a, b, r] of clearings) m = Math.min(m, smooth(r * .8, r * 1.15, Math.hypot(x - a, z - b))); return m }
 
 export class World {
@@ -18,7 +20,7 @@ export class World {
   terrain() {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff })
     mat.defines = { USE_UV: '' }
-    const u = { tG: { value: tex('grass_c.jpg', { aniso: 8 }) }, tL: { value: tex('leaves_c.jpg') }, tR: { value: tex('gravel_c.jpg', { aniso: 8 }) }, tRn: { value: tex('gravel_n.jpg', { srgb: false }) }, tM: { value: tex('ground_c.jpg') }, tB: { value: tex('boulder_c.jpg') } }
+    const u = { tG: { value: tex('grass_c.jpg', { aniso: 8 }) }, tL: { value: tex('leaves_c.jpg') }, tR: { value: tex(SEA ? 'sand_c.jpg' : 'gravel_c.jpg', { aniso: 8 }) }, tRn: { value: tex(SEA ? 'sand_n.jpg' : 'gravel_n.jpg', { srgb: false }) }, tM: { value: tex('ground_c.jpg') }, tB: { value: tex('boulder_c.jpg') } }
     patch(mat, {
       key: 'terrain', uniforms: u, vp: 'attribute float aF;varying float vF;varying vec3 vNw;', v: 'vF=aF;vNw=normal;',
       fp: 'uniform sampler2D tG,tL,tR,tRn,tM,tB;varying float vF;varying vec3 vNw;',
@@ -31,12 +33,13 @@ export class World {
         float slope=1.-vNw.y;
         vec3 land=mix(g,lf,clamp(vF*1.5-.15+(n2-.5)*.6,0.,1.));land*=mix(1.,.62,vF);
         vec3 rk=texture2D(tB,vec2(p.x+p.y,y*1.3)*.14).rgb*1.5+.05;land=mix(land,rk,smoothstep(.22,.4,slope+(n2-.5)*.12));
-        float beach=smoothstep(.95,.32,y+(n2-.5)*.5);vec3 c=mix(land,gv*vec3(1.02,.98,.90),beach);
+        float beach=smoothstep(${SEA ? '1.75,1.15' : '.95,.32'},y+(n2-.5)*.5);vec3 c=mix(land,gv*vec3(1.02,.98,.90),beach);
         // underwater: pebbles in the shallows fading to pale silt and dark mud, with algae patches
         float d=-y;vec3 bed=mix(gv*vec3(1.05,1.0,.86),md*vec3(1.55,1.5,1.12),smoothstep(.6,3.2,d+(n2-.5)*1.6));
         bed=mix(bed,bed*vec3(.50,.72,.36),smoothstep(.45,.95,n1+n2*.35-.25)*smoothstep(.4,1.6,d)*.8);
+        ${SEA ? `bed=mix(gv*vec3(1.04,1.02,.98),gv*vec3(.62,.72,.78),smoothstep(14.,40.,d));float sg=smoothstep(.50,.85,n1*.75+n2*.45-.28);bed=mix(bed,vec3(.050,.085,.035)*(.6+n2),sg*smoothstep(1.,2.5,d)*smoothstep(26.,14.,d)*.82);bed=mix(bed,rk*vec3(.62,.52,.44),smoothstep(.16,.34,slope));` : ''}
         c=mix(c,bed,step(0.,d));
-        c*=mix(1.,.52,smoothstep(.30,.04,y)*step(-.02,y)); // wet band
+        c*=mix(1.,${SEA ? '.66' : '.52'},smoothstep(.30,.04,y)*step(-.02,y)); // wet band
         c*=mix(1.,.74,smoothstep(0.,.25,d));
         diffuseColor.rgb=c;}`,
       fn: `{vec3 q=texture2D(tRn,vWP.xz*.23).xyz*2.-1.;float k=vWP.y<.8?1.05:.35;k*=smoothstep(90.,15.,length(vWP-cameraPosition));vec3 w=normalize(vNw+vec3(q.x,0.,-q.y)*k);normal=normalize((viewMatrix*vec4(w,0.)).xyz);}`,
@@ -76,11 +79,12 @@ export class World {
     for (let gx = -SIZE / 2 + 6; gx < SIZE / 2 - 6; gx += 5.6) for (let gz = -SIZE / 2 + 6; gz < SIZE / 2 - 6; gz += 5.6) {
       const x = gx + R.range(-2.7, 2.7), z = gz + R.range(-2.7, 2.7), sh = -shore(x, z), c = R(), t = R(), sc = R()
       if (sh < 3.4 || cleared(x, z) < .9) continue
+      if (SEA && (sh < 16 || z > 440 || z < 215)) continue
       const d = forestDensity(x, z); const far = smooth(90, 160, sh)
       if (c > d * .95 * lerp(1, .72, far) + .36) continue
       const y = height(x, z); if (y < .7) continue
       const birch = fbm(x * .02 - 7, z * .02 + 3, 2)
-      const type = t < .12 + smooth(.0, .3, birch) * .5 && sh < 60 ? (R() < .55 ? 2 : 3) : (t < .62 ? 0 : 1)
+      const type = SEA ? 3 : t < .12 + smooth(.0, .3, birch) * .5 && sh < 60 ? (R() < .55 ? 2 : 3) : (t < .62 ? 0 : 1)
       trees.push({ x, y: y - .15, z, r: R() * 6.283, type, s: [1, 1, .62, .62][type] * lerp(.62, 1.28, sc * sc * .6 + sc * .4) * (sh < 7 ? .8 : 1), tint: R() })
     }
     this.trees = trees
@@ -111,14 +115,15 @@ export class World {
     // near trees: real geometry
     const leafMat = (map, key, trans) => foliage(new THREE.MeshLambertMaterial({ map: tex(map, { repeat: false }), alphaTest: .4, side: THREE.DoubleSide }), key, .05, trans)
     const barkMat = (map, key) => foliage(new THREE.MeshLambertMaterial({ map: tex(map) }), key, 0, 0, true)
-    const mats = [[barkMat('bark_pine.jpg', 'bk'), leafMat('bough.webp', 'lf', .30)], null, [barkMat('bark_birch.jpg', 'bk'), leafMat('leaf_aspen.webp', 'lf', .30)], [barkMat('bark_oak.jpg', 'bk'), leafMat('leaf_oak.webp', 'lf', .30)]]; mats[1] = mats[0]
+    const oak = [barkMat('bark_oak.jpg', 'bk'), leafMat('leaf_oak.webp', 'lf', .30)]; const mats = SEA ? [0, 0, 0, oak] : [[barkMat('bark_pine.jpg', 'bk'), leafMat('bough.webp', 'lf', .30)], null, [barkMat('bark_birch.jpg', 'bk'), leafMat('leaf_aspen.webp', 'lf', .30)], oak]; mats[1] = mats[0]
     const col = [0, 1, 2, 3].map(() => [])
     for (const t of trees) if (-shore(t.x, t.z) < 46) col[t.type].push({ x: t.x, y: t.y, z: t.z, r: t.r, s: t.s, c: t.col, near: NEAR * (.93 + .14 * t.tint) })
-    names.forEach((n, i) => this.scatter(n, [[geom(n + '_trunk'), mats[i][0]], [geom(n + '_leaf'), mats[i][1]]], col[i], { range: NEAR * 1.08, cap: i > 1 ? 12 : 34, shadow: true, reflect: false }))
+    names.forEach((n, i) => (SEA && i < 3) || this.scatter(n, [[geom(n + '_trunk'), mats[i][0]], [geom(n + '_leaf'), mats[i][1]]], col[i], { range: NEAR * 1.08, cap: i > 1 ? 12 : 34, shadow: true, reflect: false }))
     this.NEAR = NEAR
   }
 
   plants() {
+    if (SEA) return seaPlants(this, { foliage, build, blade, weedGeo, tuftGeo, brushGeo })
     const R = rng(77), S = Object.fromEntries(SPOTS.map(s => [s.id, s]))
     const ring = (n, f) => { const o = []; let g = 0; while (o.length < n && g++ < n * 60) { const x = R.range(-330, 330), z = R.range(-330, 330); const it = f(x, z, height(x, z), shore(x, z)); if (it) o.push({ x, z, r: R() * 6.283, ...it }) } return o }
     const inSpot = (s, k = 1) => { const a = R() * 6.283, r = Math.sqrt(R()) * s.r * k; return [s.x + Math.cos(a) * r, s.z + Math.sin(a) * r] }
@@ -194,7 +199,7 @@ export class World {
   }
 }
 
-function treeTint(t) { const c = new THREE.Color(); const k = t.tint
+function treeTint(t) { const c = new THREE.Color(); const k = t.tint; if (SEA) return c.setRGB(lerp(.62, 1.0, k), lerp(1.15, 1.6, k), lerp(.55, .85, k))
   if (t.type < 2) c.setRGB(lerp(1.1, 2.0, k), lerp(1.2, 1.75, k), lerp(1.25, 1.05, k))
   else if (t.type === 2) c.setRGB(lerp(1.2, 1.5, k), lerp(1.05, 1.3, k), .85)
   else k < .35 ? c.setRGB(2.6, 1.05, .55) : c.setRGB(lerp(1.15, 1.9, k), lerp(1.15, 1.2, k), .8)
