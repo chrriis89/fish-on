@@ -59,7 +59,7 @@ export class School {
   update(dt, cam, boat, lure, time) {
     const n = {}; for (const sp in this.im) n[sp] = 0; const cx = cam.position.x, cz = cam.position.z
     for (const f of this.fish) {
-      if (f.gone) { f.gone -= dt; if (f.gone <= 0) { f.gone = 0; f.x = f.hx; f.z = f.hz; f.st = 'cruise' } continue }
+      if (f.gone) { f.gone -= dt; if (f.gone <= 0) { f.gone = 0; f.x = f.hx; f.z = f.hz; f.st = 'cruise'; f.tgt = null; if (!f.legend) { const S = SPECIES[f.sp]; f.len = lerp(S.len[0], S.len[1], Math.pow(Math.random(), 2.1)); f.m = f.len * .0254; f.mood = lerp(.75, 1.25, Math.random()) } } continue }
       const dx = f.x - cx, dz = f.z - cz, d2 = dx * dx + dz * dz; const far = d2 > 75 * 75; f.acc = (f.acc || 0) + dt; if (far && f.acc < .5) continue; const h = Math.min(f.acc, .5); f.acc = 0
       f.cool = Math.max(0, f.cool - h)
       if (f.st === 'cruise') { f.t -= h; if (f.t <= 0 || !f.tgt) { const R = this.R, a = R() * 6.283, r = R.range(2, 9); let x = f.hx + Math.cos(a) * r, z = f.hz + Math.sin(a) * r; if (depth(x, z) < .8) { x = f.hx; z = f.hz } f.tgt = [x, -Math.min(f.dep * R.range(.7, 1.15), Math.max(.35, depth(x, z) - .25)), z]; f.t = R.range(3, 9); f.cs = R.range(.12, .55) }

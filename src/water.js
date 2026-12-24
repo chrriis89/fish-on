@@ -77,7 +77,7 @@ export class Water {
         vec3 Hh=normalize(V+uSun);vec2 g=nm(p*1.9+vec2(t*.13,t*.09))+nm(p*2.7-vec2(t*.11,-t*.15));vec3 Ng=normalize(vec3(n.x+g.x*.05*amp,1.,n.y+g.y*.05*amp));
         float sp=pow(max(dot(Ng,Hh),0.),mix(900.,260.,smoothstep(10.,160.,dist)));c+=uSunCol*sp*(1.1+3.*F);
         // foam from wakes and splashes, plus a soft edge at the bank
-        float fn=texture2D(tN,p*.23+n*.4).x*texture2D(tN,p*.61-vec2(t*.02)).y;float fm=smoothstep(.10,.75,foam*(.45+fn*2.2));
+        float fn=texture2D(tN,p*.23+n*.4).x*texture2D(tN,p*.61-vec2(t*.02)).y;float fz=clamp((texture2D(tN,p*.47+n*.9+vec2(t*.03,0.)).x*texture2D(tN,p*1.37-vec2(0.,t*.05)).y*texture2D(tN,p*3.1+n).x-.055)*5.2,0.,1.);float ff=clamp(foam*1.15,0.,.93);float fm=smoothstep(1.-ff,1.42-ff,fz)*smoothstep(.02,.2,foam)+smoothstep(.45,1.1,foam)*.28;
         float edge=smoothstep(.16,.0,th0)*step(d0,.99999);fm=max(fm,edge*.35*smoothstep(.2,.45,fn+sin(t*1.1+p.x*.7+p.y*.6)*.06));
         vec3 fc=uAmbTop*1.1+uSunCol*(.10+.35*uSun.y);c=mix(c,fc,clamp(fm,0.,.85));
         c=mix(c,refr,edge*.6);

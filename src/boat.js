@@ -36,6 +36,7 @@ export class Boat {
     const k = new Kit(); k.add('gloss', loft(bot, false, [0, 1.5, 0]), 0xe9e4d8)
     // transom
     { const s = new THREE.Shape(); const w = hw(0), wc = w * .86; s.moveTo(0, keel(0)); s.lineTo(wc, -.13); s.lineTo(w, .30); s.lineTo(w, sheer(0)); s.lineTo(-w, sheer(0)); s.lineTo(-w, .30); s.lineTo(-wc, -.13); k.add('gloss', new THREE.ShapeGeometry(s).rotateY(Math.PI), 0x7a1712, at(0, 0, Z0)) }
+    for (const s of [-1, 1]) { k.add('rubber', rbox(.62, .045, .34, .02), 0x3b3e44, at(s * .74, .10, Z0 - .15)); k.add('gloss', rbox(.60, .05, .05, .012), 0xf1ece0, at(s * .74, .36, Z0 - .012)); k.add('gloss', rbox(.09, .06, .03, .012), 0xff2a18, at(s * 1.0, .27, Z0 - .012)) }
     // gunwale cap + rub rail
     for (const s of [-1, 1]) { const cap = [], rail = []; for (let i = 0; i <= 40; i++) { const t = i / 40, z = Z0 + LEN * (1 - Math.pow(1 - t, 1.6)) * .9995, tt = (z - Z0) / LEN, w = hw(tt), y = sheer(tt); const q = [[w, y - .014], [w - .015, y + .018], [w - .07, y + .03], [w - .13, y + .02], [w - .15, y - .02], [w - .152, y - .10]].map(([x, yy]) => [Math.max(0, x) * s, yy, z]); cap.push(s > 0 ? q : q.reverse()); rail.push([(w + .008) * s, y - .03, z]) } k.add('gloss', loft(cap), 0xf1ece0); k.tube('rubber', rail, .021, 0x15161a, 60, 6) }
     // decks
@@ -117,7 +118,7 @@ export class Boat {
     this.wheel.rotation.z = this.steer * 1.9; this.motor.rotation.y = -this.steer * .45 * (this.v < -.2 ? -1 : 1); this.prop.rotation.z += dt * (6 + sp * 9) * Math.sign(this.thr || .001) * (Math.abs(this.thr) > .02 ? 1 : 0)
     // wake
     const p = new THREE.Vector3(); this.wt = (this.wt || 0) + sp * dt
-    if (this.wt > .28) { this.wt = 0; const s = clamp(sp / 9); this.local(0, 0, -3.0, p); rip.drop(p.x, p.z, .75, -.05 * s - .012, .05 + .55 * s); for (const q of [-1, 1]) { const zz = lerp(1.5, -1.2, plane); this.local(q * .95, 0, zz, p); rip.drop(p.x, p.z, .48, .055 * s + .008, .03 + .30 * s) } if (sp > 3) fx?.wake(this, sp, plane) }
+    if (this.wt > .28) { this.wt = 0; const s = clamp(sp / 9); this.local(0, 0, -3.0, p); rip.drop(p.x + (Math.random() - .5) * .5, p.z + (Math.random() - .5) * .5, .62, -.05 * s - .012, .05 + .46 * s); for (const q of [-1, 1]) { const zz = lerp(1.5, -1.2, plane); this.local(q * .95, 0, zz, p); rip.drop(p.x, p.z, .48, .055 * s + .008, .03 + .30 * s) } if (sp > 3) fx?.wake(this, sp, plane) }
     else if (sp < .5 && Math.random() < dt * 1.2) { this.local((Math.random() - .5) * 2.3, 0, (Math.random() - .5) * 5.4, p); rip.drop(p.x, p.z, .3, .012) }
     U.uBoat.value.set(px, pz, Math.sin(this.h), Math.cos(this.h))
   }
