@@ -16,7 +16,8 @@ export function fishGeo(sp, lo) {
   // back profile of the source fish, used to fold away or reshape the spiny fin
   const back = z => { const t = clamp((.325 - z) / .643); const X = [0, .05, .12, .25, .36, .5, .62, .75, .85, 1], Y = [.13, .165, .195, .226, .236, .232, .215, .185, .170, .2]; let i = 0; while (i < 8 && t > X[i + 1]) i++; return lerp(Y[i], Y[i + 1], (t - X[i]) / (X[i + 1] - X[i])) }
   for (let i = 0; i < P.count; i++) {
-    let x = P.getX(i) + .0024, y = P.getY(i), z = P.getZ(i) - .0038; const b = back(z), t = clamp((.321 - z) / .643)
+    let x = -P.getX(i) - .0024, y = P.getY(i), z = .0038 - P.getZ(i); // the scan faces -Z; the game swims +Z
+    const b = back(z), t = clamp((.321 - z) / .643)
     if (y > b && z > -.045 && z < .16) { const k = S.flat ? .06 : sp === 'bluegill' || sp === 'crappie' ? .8 : .72; y = b + (y - b) * k }
     if (S.flat && y > b && z <= -.045 && z > -.2) y = b + (y - b) * .8
     const cy = .125; let yy = (y - cy); const bodyK = lerp(1, S.h, smooth(0, .22, t) * smooth(1.02, .72, t) * .75 + .25); yy *= bodyK
@@ -24,9 +25,9 @@ export function fishGeo(sp, lo) {
     if (sp === 'pike' && t < .24) { const q = smooth(.24, 0, t); yy = yy * lerp(1, .62, q) + .004 * q; x *= lerp(1, 1.25, q) }
     x *= S.w * lerp(1, S.h, .25); p[i * 3] = x; p[i * 3 + 1] = yy; p[i * 3 + 2] = z * S.l
   }
-  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', s.attributes.uv); g.setAttribute('normal', s.attributes.normal.clone()); g.setIndex(lo ? new THREE.BufferAttribute(LO, 1) : s.index)
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('uv', s.attributes.uv); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(P.count * 3), 3)); g.setIndex(lo ? new THREE.BufferAttribute(LO, 1) : s.index)
   // rebuild normals from the warped shape but keep seams smooth by blending with the source
-  const n0 = s.attributes.normal, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3(n0.getX(i) / S.w, n0.getY(i) / S.h, n0.getZ(i) / S.l).normalize(); N.setXYZ(i, v.x, v.y, v.z) }
+  const n0 = s.attributes.normal, N = g.attributes.normal; for (let i = 0; i < P.count; i++) { const v = new THREE.Vector3(-n0.getX(i) / S.w, n0.getY(i) / S.h, -n0.getZ(i) / S.l).normalize(); N.setXYZ(i, v.x, v.y, v.z) }
   g.computeBoundingSphere(); return gc[key] = g
 }
 const mc = {}

@@ -1,0 +1,65 @@
+// Things that move on their own: birds overhead, mallards, dragonflies and fish rising.
+import * as THREE from 'three'
+import { Kit, at } from './build.js'
+import { body } from './lures.js'
+import { patch } from './env.js'
+import { fishMesh } from './fish.js'
+import { SPOTS, depth } from './lake.js'
+import { clamp, damp, wrapPi } from './util.js'
+import { sfx } from './audio.js'
+
+const ball = (x, y, z) => { const g = new THREE.SphereGeometry(1, 18, 12); g.scale(x, y, z); return g }
+
+function duckModel(hen) {
+  const k = new Kit(), back = hen ? 0x6d5236 : 0x8d8a82, side = hen ? 0x9a7a52 : 0xc9c6bd, belly = hen ? 0xb99a70 : 0xe9e6df
+  k.add('leather', body([[.17, .012, .012, .02], [.14, .058, .050, .015], [.05, .086, .070, .010], [-.07, .082, .064, .012], [-.17, .046, .034, .030], [-.24, .012, .008, .052]], back, side, belly))
+  k.add('leather', ball(.054, .050, .052), hen ? 0x7a5a38 : 0x5a2f1c, at(0, .02, .125)) // breast
+  k.add('leather', body([[.165, .030, .030, .055], [.168, .027, .030, .095], [.172, .026, .028, .125]], hen ? 0x7a5e3e : 0x14452c, hen ? 0x8f7048 : 0x1a5a38, hen ? 0x9a7a52 : 0x14452c))
+  k.add('leather', new THREE.CylinderGeometry(.026, .036, .10, 16), hen ? 0x84663f : 0x16502f, at(0, .085, .150, .18))
+  if (!hen) k.add('leather', new THREE.TorusGeometry(.029, .0045, 8, 22).rotateX(Math.PI / 2 + .18), 0xf2efe6, at(0, .068, .147))
+  k.add(hen ? 'leather' : 'gloss', ball(.032, .033, .040), hen ? 0x84663f : 0x12482b, at(0, .150, .168))
+  k.add('gloss', ball(.0125, .0058, .030), hen ? 0xb8702a : 0xd9b52e, at(0, .142, .218))
+  for (const s of [-1, 1]) { k.add('gloss', ball(.0042, .0042, .0042), 0x080808, at(s * .028, .158, .182)); k.add('leather', ball(.020, .045, .115), hen ? 0x5e452c : 0x8a857b, at(s * .072, .030, -.03, 0, s * -.08, s * .25)); k.add('leather', ball(.006, .012, .024), 0x2c49a8, at(s * .092, .030, -.055)) }
+  return k.group()
+}
+
+export class Life {
+  constructor(scene, fx) {
+    this.fx = fx; this.scene = scene; this.t = 0
+    // soaring birds: two bent wings and a slim body, flapped in the vertex shader
+    const p = [], w = (a, b, c) => p.push(...a, ...b, ...c)
+    for (const s of [-1, 1]) { w([0, 0, .16], [s * .42, .05, .12], [0, 0, -.12]); w([s * .42, .05, .12], [s * .40, .05, -.08], [0, 0, -.12]); w([s * .42, .05, .12], [s * .95, 0, -.10], [s * .40, .05, -.08]) }
+    w([0, .03, .38], [.055, 0, 0], [-.055, 0, 0]); w([.055, 0, 0], [0, 0, -.42], [-.055, 0, 0]); w([0, 0, -.22], [.09, 0, -.46], [-.09, 0, -.46])
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals()
+    const m = patch(new THREE.MeshStandardMaterial({ color: 0x2a2724, roughness: .9, side: THREE.DoubleSide }), { v: '{float id=float(gl_InstanceID);float b=smoothstep(-.2,.5,sin(uTime*.35+id*1.7));float f=sin(uTime*(8.5+mod(id,3.))+id*2.3)*(.12+.60*b)+.10;transformed.y+=abs(position.x)*f*(.7+abs(position.x)*.5);}', vp: 'uniform float uTime;', key: 'bird' })
+    this.birds = new THREE.InstancedMesh(g, m, 16); this.birds.frustumCulled = false; scene.add(this.birds); this.o = new THREE.Object3D()
+    // mallards, in small family groups by the shallows
+    this.ducks = []; const dr = duckModel(false), he = duckModel(true)
+    for (const id of ['reeds', 'lily', 'cabins', 'shop']) {
+      const s = SPOTS.find(q => q.id === id); let x = s.x, z = s.z, g = 0
+      while (g++ < 60) { const a = g * 2.4, r = 6 + g * .7; x = s.x + Math.cos(a) * r; z = s.z + Math.sin(a) * r; if (depth(x, z) > .5 && depth(x, z) < 3) break }
+      const lead = { hx: x, hz: z, x, z, h: g, tx: x, tz: z, wait: 0 }
+      for (let i = 0; i < 3; i++) { const o = (i ? he : dr).clone(); o.scale.setScalar(i ? 1.25 : 1.35); scene.add(o); this.ducks.push({ o, lead, i, x: x - i * .5, z: z - i * .4, h: 0, v: 0, r: Math.random() }) }
+    }
+    // dragonflies around the bow
+    const k = new Kit(); k.add('gloss', ball(.0032, .0032, .024), 0x1c7fb0, at(0, 0, -.016)); k.add('gloss', ball(.005, .005, .009), 0x145a86, at(0, 0, .012)); k.add('gloss', ball(.006, .0045, .0045), 0x0f3d2c, at(0, 0, .023))
+    const wm = new THREE.MeshStandardMaterial({ color: 0xdfeef2, transparent: true, opacity: .35, side: THREE.DoubleSide, roughness: .2 })
+    this.flies = [0, 1, 2].map(i => { const q = new THREE.Group(); q.add(k.group(false)); const wings = [-1, 1].map(s => { const u = new THREE.Group(); for (const z of [.010, -.004]) { const e = new THREE.Mesh(new THREE.CircleGeometry(.5, 14), wm); e.scale.set(.044, .009, 1); e.rotation.x = -Math.PI / 2; e.position.set(s * .024, .003, z); u.add(e) } q.add(u); return u }); q.scale.setScalar(1.5); scene.add(q); return { q, wings, p: new THREE.Vector3(), to: new THREE.Vector3(), t: 0, i } })
+    this.rise = 3; this.leap = null
+  }
+  update(dt, cam, boat, school, mode) {
+    this.t += dt; const t = this.t, o = this.o
+    for (let i = 0; i < 16; i++) { const f = i < 9, a = f ? t * .032 + 1 : t * .05 * (i % 2 ? 1 : -1) + i * 2.1, r = f ? 170 : 40 + i * 7; if (f) { const k = i - 4, h = a + Math.PI / 2; o.position.set(Math.sin(a) * r - Math.sin(h) * Math.abs(k) * 2.4 + Math.cos(h) * k * 2.1, 46 + Math.sin(t * .3 + i) * .6, Math.cos(a) * r - Math.cos(h) * Math.abs(k) * 2.4 - Math.sin(h) * k * 2.1); o.rotation.set(0, h, 0) } else { const s = i % 2 ? 1 : -1; o.position.set(boat.pos.x + Math.sin(a) * r, 15 + i * 1.3 + Math.sin(t * .4 + i) * 2, boat.pos.z - 20 + Math.cos(a) * r); o.rotation.set(0, a + s * Math.PI / 2, s * -.35, 'YXZ') } o.scale.setScalar(f ? 1.25 : .9); o.updateMatrix(); this.birds.setMatrixAt(i, o.matrix) } this.birds.instanceMatrix.needsUpdate = true
+    for (const d of this.ducks) {
+      const L = d.lead, bx = L.x - boat.pos.x, bz = L.z - boat.pos.z, bd = Math.hypot(bx, bz)
+      if (!d.i) { L.wait -= dt; if (bd < 9) { L.tx = L.x + bx / bd * 6; L.tz = L.z + bz / bd * 6; L.wait = 1 } else if (L.wait <= 0) { L.wait = 6 + Math.random() * 9; L.tx = L.hx + (Math.random() - .5) * 12; L.tz = L.hz + (Math.random() - .5) * 12 } if (depth(L.tx, L.tz) < .25) { L.tx = L.hx; L.tz = L.hz } }
+      const tx = d.i ? L.x - Math.sin(L.h) * d.i * .55 + Math.cos(L.h) * (d.i - 1.5) * .9 : L.tx, tz = d.i ? L.z - Math.cos(L.h) * d.i * .55 - Math.sin(L.h) * (d.i - 1.5) * .9 : L.tz, dx = tx - d.x, dz = tz - d.z, q = Math.hypot(dx, dz), go = q > .25 ? clamp(q * .5, .12, bd < 9 ? 1.5 : .5) : 0
+      d.v = damp(d.v, go, 2, dt); if (go) d.h += clamp(wrapPi(Math.atan2(dx, dz) - d.h), -1, 1) * Math.min(1, dt * 1.8); d.x += Math.sin(d.h) * d.v * dt; d.z += Math.cos(d.h) * d.v * dt; if (!d.i) { L.x = d.x; L.z = d.z; L.h = d.h }
+      d.o.visible = bd < 90; d.o.position.set(d.x, .012 + Math.sin(t * 2 + d.r * 9) * .006, d.z); d.o.rotation.set(Math.sin(t * 1.3 + d.r * 7) * .03, d.h, Math.sin(t * 1.7 + d.r * 5) * .04); d.r2 = (d.r2 || 0) - dt; if (bd < 40 && d.v > .1 && d.r2 < 0) { d.r2 = .3; this.fx.rip.drop(d.x, d.z, .16, -.022) }
+    }
+    const fish = mode === 'fish'; for (const f of this.flies) { f.q.visible = fish; if (!fish) { f.t = -1; continue } if (f.t < 0) { f.p.copy(cam.position); f.p.y += 1; f.t = 0 } f.t -= dt; if (f.t <= 0) { f.t = .7 + Math.random() * 2.6; boat.local((Math.random() - .5) * 4.4, 0, 4.2 + Math.random() * 3.5, f.to); f.to.y = .5 + Math.random() * 1.3 } const px = f.p.x, pz = f.p.z; f.p.lerp(f.to, 1 - Math.exp(-3.4 * dt)); f.q.position.copy(f.p); f.q.position.y += Math.sin(t * 7 + f.i) * .012; const mx = f.p.x - px, mz = f.p.z - pz; if (Math.hypot(mx, mz) > .3 * dt) f.q.rotation.y = Math.atan2(mx, mz); f.wings.forEach((w, s) => { w.rotation.z = Math.sin(t * 150 + s * Math.PI) * .5 }) }
+    // rings, and now and then a leap, wherever there really are fish
+    this.rise -= dt; if (this.rise <= 0 && mode !== 'shop') { this.rise = 2.5 + Math.random() * 6; const L = school.near(boat.pos.x, boat.pos.z, 38).filter(f => f.st === 'cruise' && Math.hypot(f.x - boat.pos.x, f.z - boat.pos.z) > 7); const f = L[Math.random() * L.length | 0]; if (f) { this.fx.rip.drop(f.x, f.z, .2 + f.m * .3, -.09, .1); setTimeout(() => this.fx.rip.drop(f.x, f.z, .3, -.05), 260); if (Math.random() < .4 && !this.leap && f.m > .2) { const m = fishMesh(f.sp); m.scale.setScalar(f.m / .643 * 1.5); this.scene.add(m); this.leap = { m, x: f.x, z: f.z, a: Math.random() * 6.28, t: 0 }; this.fx.splash(f.x, f.z, .6); sfx.splash(.25) } } }
+    const l = this.leap; if (l) { l.t += dt / .85; const s = l.t; l.m.position.set(l.x + Math.sin(l.a) * s * 1.1, Math.sin(Math.min(1, s) * Math.PI) * .7 - .12, l.z + Math.cos(l.a) * s * 1.1); l.m.rotation.set(-1.0 + s * 2.1, l.a, Math.sin(s * 9) * .5, 'YXZ'); l.m.userData.bend.x += dt * 26; l.m.userData.bend.y = .11; if (s >= 1) { this.fx.splash(l.m.position.x, l.m.position.z, .8); sfx.splash(.35); this.scene.remove(l.m); l.m.material.dispose(); this.leap = null } }
+  }
+}
