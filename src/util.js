@@ -17,13 +17,32 @@ const cache = {}
 export function tex(name, { srgb = true, repeat = true, aniso = 4 } = {}) {
   const k = name + srgb
   if (cache[k]) return cache[k]
-  const t = tl.load('./tex/' + name)
+  const t = tl.load('./tex/' + name); t.userData.src = './tex/' + name
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping
   t.anisotropy = aniso
   return cache[k] = t
 }
-export const texturesReady = () => new Promise(r => { mgr.onLoad = r; if (!mgr.itemsLoading) r(); })
+// Ask again for a picture whose first request stalled or failed.
+export const again = t => { const i = new Image(); i.onload = () => { if (!t.image) { t.image = i; t.needsUpdate = true } }; i.src = t.userData.src + '?again=' + Date.now() }
+// Resolves when every picture has arrived, asking once more for any that stall. If nothing new arrives for a while it goes ahead anyway: a late picture appears when it lands.
+export const texturesReady = (quiet = 8000) => new Promise(r => {
+  let last = -1, since = performance.now(), asked = false; const late = () => Object.values(cache).filter(t => !t.image)
+  const i = setInterval(() => { const l = late(), now = performance.now(); if (l.length !== last) { last = l.length; since = now } if (l.length && !asked && now - since > quiet) { asked = true; since = now; l.forEach(again) } if (!l.length || now - since > quiet) { clearInterval(i); r() } }, 50)
+})
+// Loads a data file. A request that stops moving is dropped and tried again, because phones can leave one hanging for good.
+export async function data(url, tries = 4) {
+  for (let n = 1; ; n++) {
+    const c = new AbortController(); let t; const alive = () => { clearTimeout(t); t = setTimeout(() => c.abort(), 6000 + n * 3000) }
+    try {
+      alive(); const res = await fetch(url, { signal: c.signal, cache: n > 1 ? 'reload' : 'default' }); if (!res.ok) throw Error('load ' + res.status)
+      if (!res.body?.getReader) return await res.json()
+      const rd = res.body.getReader(), dec = new TextDecoder(); let s = ''
+      for (;;) { alive(); const { done, value } = await rd.read(); if (done) break; s += dec.decode(value, { stream: true }) }
+      return JSON.parse(s + dec.decode())
+    } catch (e) { if (n >= tries) throw Error('load ' + url); await new Promise(r => setTimeout(r, 400 * n)) } finally { clearTimeout(t) }
+  }
+}
 export function canvasTex(w, h, draw, opts = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h
   draw(c.getContext('2d'), w, h)

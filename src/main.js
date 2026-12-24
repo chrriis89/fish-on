@@ -1,7 +1,7 @@
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow-condensed/latin-600.css'; import '@fontsource/barlow-condensed/latin-700.css'; import '@fontsource/oleo-script-swash-caps/latin-700.css'
 import './style.css'
 import * as THREE from 'three'
-import { texturesReady, progress, clamp, lerp, damp, wrapPi } from './util.js'
+import { texturesReady, progress, clamp, lerp, damp, wrapPi, data } from './util.js'
 import { loadModels } from './models.js'
 import { Env, PRESETS, U } from './env.js'
 import { World } from './world.js'
@@ -25,8 +25,11 @@ import { seaY } from './sea.js'
 import { OCEAN_AT } from './species.js'
 
 const root = document.getElementById('ui'), dev = new URLSearchParams(location.search).has('dev'), dev2 = new URLSearchParams(location.search).get('dev') === '2'
-root.innerHTML = `<div id="load"><div class="logo">Fish On!</div><div class="bar"><i></i></div><p>${SEA ? 'Heading offshore' : 'Filling the lake'}</p></div>`
-const loadEl = document.getElementById('load'), bar = loadEl.querySelector('i'); progress.cb = (a, b) => { bar.style.width = 10 + 80 * a / b + '%' }
+root.innerHTML = `<div id="load"><div class="logo">Fish On!</div><div class="bar"><i></i></div><p>Getting the gear</p></div>`
+const loadEl = document.getElementById('load'), bar = loadEl.querySelector('i'); progress.cb = (a, b) => { grow(38 + 52 * a / b) }
+// Name each step and give the browser a moment to show it, so a stall can be seen and reported.
+let at = 4; const grow = v => { at = Math.max(at, v); bar.style.width = at + '%' }
+const stage = (t, v) => { loadEl.querySelector('p').textContent = t; grow(v); return new Promise(r => setTimeout(r, 30)) }
 const fail = m => { loadEl.querySelector('p').textContent = m }
 const clone = o => JSON.parse(JSON.stringify(o)) // structuredClone needs iOS 15.4
 const fresh = { cash: START_CASH, bait: { worm: 20 }, lures: ['spinner'], lure: 'worm', rods: ['r1'], rod: 'r1', up: [], paint: 'ember', well: [], book: {}, job: 0, jobN: 0, seen: {}, q: null }
@@ -42,10 +45,15 @@ async function start() {
   const canvas = document.getElementById('gl'); const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); root.append(loadEl); loadEl.style.opacity = 1; fail('Your device paused the graphics. Reload to keep fishing.') })
   const scene = new THREE.Scene(), over = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 2, .06, 2400); cam.layers.enable(1); scene.add(cam)
-  const [people, lo] = await Promise.all([fetch('./data/people.json').then(r => r.json()), fetch('./data/fishlo.json').then(r => r.json()), loadModels(), document.fonts?.ready, document.fonts?.load('700 40px "Oleo Script Swash Caps"'), document.fonts?.load('700 40px "Barlow Condensed"'), document.fonts?.load('600 20px "Barlow Condensed"')]); setLo(lo)
-  const env = new Env(r, scene), world = new World(scene), rip = new Ripples(r), water = new Water(r, rip), pipe = new Pipeline(r); over.add(water.mesh); water.onMirror = on => world.mirror(on)
+  // fonts are nice to have: never let them hold up the game
+  const font = f => Promise.race([Promise.resolve(document.fonts?.load(f)).catch(() => {}), new Promise(r => setTimeout(r, 3000))])
+  const [people, lo] = await Promise.all([data('./data/people.json'), data('./data/fishlo.json'), loadModels(), font('700 40px "Oleo Script Swash Caps"'), font('700 40px "Barlow Condensed"'), font('600 20px "Barlow Condensed"')]); setLo(lo)
+  await stage(SEA ? 'Raising the islands' : 'Planting the forest', 12)
+  const env = new Env(r, scene), world = new World(scene); await stage(SEA ? 'Filling the ocean' : 'Filling the lake', 20); const rip = new Ripples(r), water = new Water(r, rip), pipe = new Pipeline(r); over.add(water.mesh); water.onMirror = on => world.mirror(on)
   over.add(new THREE.HemisphereLight(0xffffff, 0x99aabb, 1.2)); const oSun = new THREE.DirectionalLight(0xffffff, 1); over.add(oSun)
+  await stage('Launching the boat', 26)
   const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12
+  await stage('Stocking the fish', 32)
   const school = new School(scene), fx = new FX(over, rip), line = new Line(over)
   const on = {}, G = { scene, over, cam, boat, school, fx, line, save, world, env, canvas, persist, on }
   const ui = { }; G.ui = new Proxy(ui, { get: (_, k) => typeof hud[k] === 'function' ? hud[k].bind(hud) : hud[k] })
@@ -59,7 +67,7 @@ async function start() {
   let baseFov = 58; function fov() { const a = W / Hh; cam.fov = a < 1 ? Math.min(84, 2 * Math.atan(Math.tan(baseFov * Math.PI / 360) * Math.min(1.75, 1.22 / a)) * 180 / Math.PI) : baseFov; cam.updateProjectionMatrix() }
   addEventListener('resize', () => setTimeout(resize, 60)); on.quality = () => { qual = (qual + 1) % 3; save.q = qual; scale = 1; persist(); resize() }
   on.upgrade = () => { if (boat.paint !== save.paint) boat.setPaint(save.paint); water.u.uSeeThrough.value = save.up.includes('polar') ? .55 : 1 }; on.upgrade()
-  await setTime(tod); await texturesReady(); resize(); bar.style.width = '94%'; mute(save.mute)
+  await stage('Painting the scenery', 38); await setTime(tod); await texturesReady(); await stage('Almost there', 92); resize(); mute(save.mute)
   // lure pictures, rendered once
   { const S = 224, H = 170, rt = new THREE.WebGLRenderTarget(S, H, { samples: 4 }), sc = new THREE.Scene(), c = new THREE.PerspectiveCamera(24, S / H, .01, 5); sc.environment = scene.environment; sc.environmentIntensity = 1.5; const d = new THREE.DirectionalLight(0xfff2dd, 4.5); d.position.set(1, 2, 1.4); sc.add(d); const px = new Uint8Array(S * H * 4), cv = document.createElement('canvas'); cv.width = S; cv.height = H; const x = cv.getContext('2d'), im = x.createImageData(S, H); hud.icons = {}; for (const t of TACKLE) { const m = lureModel(t.id); m.rotation.set(.18, Math.PI / 2 + .55, .12); sc.add(m); m.updateMatrixWorld(true); const b = new THREE.Box3().setFromObject(m), q = b.getCenter(new THREE.Vector3()), z = b.getSize(new THREE.Vector3()); const dist = Math.max(z.x / (S / H), z.y) / 2 / Math.tan(12 * Math.PI / 180) * 1.12 + z.z / 2; c.position.set(q.x, q.y + dist * .12, q.z + dist); c.lookAt(q); r.setRenderTarget(rt); r.setClearColor(0, 0); r.clear(); r.render(sc, c); r.readRenderTargetPixels(rt, 0, 0, S, H, px); for (let j = 0; j < H; j++) for (let i = 0; i < S; i++) { const a = ((H - 1 - j) * S + i) * 4, o = (j * S + i) * 4; for (let k = 0; k < 3; k++) { const v = px[a + k] / 255; im.data[o + k] = Math.pow(Math.min(1, v * 1.25 / (v * .35 + 1)), 1 / 2.2) * 255 } im.data[o + 3] = px[a + 3] } x.putImageData(im, 0, 0); hud.icons[t.id] = cv.toDataURL('image/png'); sc.remove(m) } rt.dispose(); r.setRenderTarget(null) }
 

@@ -1,6 +1,6 @@
 // Sky, sun, fog and the shared shader patches (haze, underwater light, caustics, wind).
 import * as THREE from 'three'
-import { tex } from './util.js'
+import { tex, again } from './util.js'
 import { SEA } from './place.js'
 
 export const PRESETS = {
@@ -87,7 +87,7 @@ export class Env {
   async set(name) {
     const p = PRESETS[name]; this.name = name; this.p = p
     const t = tex(p.sky, { srgb: false }); t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = false; t.minFilter = THREE.LinearFilter
-    if (!t.image) await new Promise(r => { const i = setInterval(() => { if (t.image) { clearInterval(i); r() } }, 30) })
+    if (!t.image) await new Promise((r, no) => { let n = 0; const i = setInterval(() => { if (t.image) { clearInterval(i); r() } else if (++n % 270 === 0) { if (n > 1300) { clearInterval(i); no(Error('load sky')) } else again(t) } }, 30) })
     this.skyU.tSky.value = t
     U.uSun.value.set(...p.sun).normalize(); U.uSunCol.value.setRGB(...p.sunCol); U.uFogA.value.setRGB(...p.hor); U.uFogB.value.setRGB(...p.horSun); U.uFogD.value = p.fog; U.uMist.value = p.mist; U.uAmbTop.value.setRGB(...p.top)
     this.sun.color.setRGB(...p.sunCol); this.sun.intensity = 1.25

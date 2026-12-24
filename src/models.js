@@ -1,9 +1,10 @@
 // Loads the packed geometry file produced by tools/bake (positions, normals, uvs, occlusion, indices).
 import * as THREE from 'three'
+import { data } from './util.js'
 let meta, buf
 export let impostors
 export async function loadModels() {
-  const [j, b] = await Promise.all([fetch('./data/models.json').then(r => r.json()), fetch('./data/models.b64.json').then(r => r.json())])
+  const [j, b] = await Promise.all([data('./data/models.json'), data('./data/models.b64.json')])
   meta = j.meta; impostors = j.imp
   const s = atob(b.data); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i)
   buf = u.buffer
