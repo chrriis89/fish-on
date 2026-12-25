@@ -12,13 +12,18 @@ A 3D fishing game for phones and tablets. It runs in the browser: open the link,
 | Stop and fish | **Fish here** | F |
 | Look and aim | Drag the open view | Drag |
 | Cast | Hold the reel, let go | Hold C, let go |
+| Twitch the lure | **TWITCH** while a fish follows | Space |
 | Set the hook | **SWING** when it lights up | Space |
-| Reel | Circle your right thumb counter-clockwise | Hold R |
+| Reel | Circle your right thumb clockwise | Hold R |
 | Fight | Lean the rod pad against the fish; pull it down when the fish jumps | A / D, S |
 | Map | Tap the round map | M |
 
 Keep the needle on the balance meter in the gold by reeling at a steady pace. Too fast and the rod snaps, too slow and the fish shakes free.
 If fish follow but turn away, the message tells you why: switch lure, change depth, or change speed.
+
+A following fish won't take a lure or bait that just sits there. Give it a twitch, or two or three (each fish wants a different number), and it strikes on the pause after. Leave it still and the fish loses interest and swims off.
+
+On the ocean, a shark may come for your fish once it tires and starts coming in. Reeling at a steady gold pace is too slow to stay ahead of it: wind hard and ride the red to get the fish to the boat first. Sharks won't come right up to the boat.
 
 ## Lake, ocean and Amazon
 

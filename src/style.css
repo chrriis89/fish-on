@@ -81,3 +81,5 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .spool{display:inline-block;width:22px;height:26px;border-radius:5px;background:linear-gradient(#20282c 0 4px,transparent 4px 22px,#20282c 22px),repeating-linear-gradient(177deg,rgba(0,0,0,.32) 0 1px,transparent 1px 3px),var(--c);vertical-align:-5px;margin-right:4px;flex:none}
 .item.lic{margin-bottom:12px;background:rgba(246,194,91,.20);box-shadow:inset 0 0 0 2px var(--sun)}.catch .nolic{margin:10px 0 0;font-size:15px}
 .ink{position:absolute;inset:0;pointer-events:none;overflow:hidden;animation:ink 4.2s ease-in both}.ink svg{fill:#0b0814;opacity:.95}.ink .run{transform-box:fill-box;transform-origin:top;animation:run 2.6s ease-out both}@keyframes run{from{transform:scaleY(.2)}}@keyframes ink{0%{opacity:0;transform:scale(.7)}5%{opacity:1;transform:none}45%{opacity:.95}100%{opacity:0;transform:translateY(9%)}}
+
+#fight span.shark { color: #ff5a3c; font-weight: 700 }

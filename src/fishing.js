@@ -37,12 +37,12 @@ export class Fishing {
     this.from = this.rod.tip(new V()); this.to = new V(f.x + sx * d, 0, f.z + sz * d); this.ft = 0; this.fT = .55 + d * .026; this.state = 'fly'; this.sw = 1; sfx.cast(); haptic(1)
   }
   land() {
-    this.state = 'water'; this.lure.copy(this.to); this.lure.y = this.bobbing ? 0 : -.02; this.rest = 0; this.told = 0; this.onBot = false; this.fx.splash(this.to.x, this.to.z, this.tk.big ? .8 : .4); sfx.plop(this.tk.big ? 1.2 : .8); this.ot = 0; this.scan = .8; this.nib = 0; this.bite = 0; this.spd = 0
+    this.state = 'water'; this.lure.copy(this.to); this.lure.y = this.bobbing ? 0 : -.02; this.rest = 0; this.told = 0; this.onBot = false; this.fx.splash(this.to.x, this.to.z, this.tk.big ? .8 : .4); sfx.plop(this.tk.big ? 1.2 : .8); this.ot = 0; this.scan = .8; this.nib = 0; this.bite = 0; this.spd = 0; this.ui.bite(false)
     for (const f of this.school.near(this.to.x, this.to.z, 1.4)) if (f.y > -1.6) { f.st = 'flee'; f.t = 1.2; f.fa = Math.atan2(f.x - this.to.x, f.z - this.to.z) }
   }
   swing() {
     this.sw = 1.2; if (this.state !== 'water') return; sfx.hook()
-    if (this.bite > 0) { const q = this.biteT - this.bite; this.hook(q) } else if (this.f && this.nib > 0) { this.ui.toast('Too soon. Wait for the full take.'); this.reject(null, true) } else { this.lure.addScaledVector(this.dirToFoot(), .5); this.fx.rip.drop(this.lure.x, this.lure.z, .3, -.05, .1) }
+    if (this.bite > 0) { const q = this.biteT - this.bite; this.hook(q) } else if (this.f && this.nib > 0) { this.ui.toast('Too soon. Wait for the full take.'); this.reject(null, true) } else { this.lure.addScaledVector(this.dirToFoot(), .5); this.fx.rip.drop(this.lure.x, this.lure.z, .3, -.05, .1); haptic(1); const f = this.f; if (f && f.st === 'follow') { f.tw = (f.tw || 0) + 1; f.int = Math.min(1.2, (f.int ?? 1) + .55); f.lastTw = 0; f.t = Math.min(f.t, f.insp * .6) } }
   }
   dirToFoot() { return new V(this.foot.x - this.lure.x, 0, this.foot.z - this.lure.z).normalize() }
   reject(why, early) { const f = this.f; if (!f) return; f.st = 'flee'; f.t = 1.1; f.fa = Math.random() * 6.28; f.cool = early ? 25 : 16; this.f = null; this.nib = 0; this.bite = 0; this.scan = 1.6; if (why) this.ui.hint(f.sp, why) }
@@ -51,9 +51,11 @@ export class Fishing {
     this.mesh = fishMesh(f.sp); const sc = f.m / .643 / S.l * (f.m > 1.2 ? 1 : 1.18) * sizeUp(f.m); this.mesh.scale.setScalar(sc); this.scene.add(this.mesh); this.state = 'fight'
     this.F = BIG ? clamp(S.pull * (.40 + Math.sqrt(this.lb / this.rodD.max) * .72), .28, 1.6) : clamp(S.pull * (.34 + Math.sqrt(this.lb) * .33) / this.rodD.str, .26, 1.75); this.giant = BIG ? smooth(1, 3.4, f.m) : 0; this.dp = Math.max(0, -f.y); this.down = Math.round(this.dp * 3.28); this.wind = S.second || f.legend ? 1 : 0; this.weak = this.ln.up < this.rodD.max ? 'line' : 'rod'; this.big = Math.max(0, this.lb / Math.min(this.ln.up, this.rodD.max) - 1.1); this.inked = !S.squid; this.st = 1; this.T = .5; this.strain = 0; this.slack = 0; this.D = Math.max(4, Math.hypot(f.x - this.foot.x, f.z - this.foot.z)); this.a = Math.atan2(f.x - this.foot.x, f.z - this.foot.z); this.dir = Math.random() < .5 ? -1 : 1; this.mode = 'run'; this.mt = 1.8; this.fy = f.y; this.fh = this.a; this.jump = 0; this.ftm = 0; this.seen = false; this.ran = 0; this.lean = 0
     this.fx.splash(f.x, f.z, .8 + this.F * .5); sfx.splash(.8); haptic(3); this.ui.event(this.perfect ? 'Perfect hookset!' : 'Fish on!'); this.bob.visible = false
+    // ocean: a shark may come for a hooked fish (not for sharks, squid or giants). It shows up a few seconds into the fight
+    this.shk = null; this.shkAt = SEA && !S.shark && !S.squid && f.m < 2.4 && Math.random() < (this.save.sharkSeen ? .4 : .7) ? .3 + Math.random() * .3 : -1   // shows up once the fish has tired to this much stamina, when it is coming in
   }
   end(won, msg) {
-    this.scene.remove(this.mesh); dragSound(0); const f = this.f; this.f = null; this.bite = 0
+    this.sharkGone(); this.scene.remove(this.mesh); dragSound(0); const f = this.f; this.f = null; this.bite = 0
     if (won) { f.st = 'cruise'; f.tgt = null; f.gone = f.legend ? 900 : f.rover ? 1e9 : 150; f.rest = f.rover ? 6 : 0; this.state = 'caught'; sfx.win(); haptic(3); const s = spotAt(this.boat.pos.x, this.boat.pos.z); this.ui.caught({ sp: f.sp, len: +f.len.toFixed(1), lb: this.lb, legend: !!f.legend, down: this.down, lure: this.tk.id, live: !!this.tk.live, spot: s?.id === f.spot ? f.spot : (f.spot || s?.id), time: this.tod }); this.showFish(f) } else { f.st = 'flee'; f.t = 1.6; f.fa = this.a; f.cool = 45; f.x = this.mesh.position.x; f.z = this.mesh.position.z; this.ui.event(msg, true); sfx.lose(); this.state = 'ready'; this.pw = 0; this.T = 0 }
   }
   showFish(f) { this.cm = fishMesh(f.sp); this.cm.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.onBeforeCompile = this.cm.material.onBeforeCompile; o.material.envMapIntensity = 2.6; if (o.material.map) { o.material.emissive.set(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = this.tod === 'day' ? .22 : .24 } } }); const S = SPECIES[f.sp]; this.cms = f.m / .643 / S.l; this.cml = f.m; this.scene.add(this.cm); if (!this.fist) { this.fist = new THREE.Mesh(longArm(this.boat.handGeo), this.boat.skin); this.fist.frustumCulled = false; this.fist.rotation.order = 'YXZ' } this.scene.add(this.fist); this.side = f.m > 1.35; this.fist.visible = !this.side; if (isSea(f.sp)) this.cm.material.emissiveIntensity *= this.side ? .8 : .3; if (this.side) this.cm.material.envMapIntensity = 1.8; this.ct = 0; this.rod.g.visible = false; this.lureG.visible = false; this.line.visible = false; this.cp0 = this.pitch }
@@ -86,12 +88,16 @@ export class Fishing {
     if (bot < SHALLOW && !this.f) { if (!this.told) { this.told = 1; this.ui.toast('Too shallow here. Fish need at least 3 ft of water. Cast somewhere deeper.') } return }
     const falling = W && !this.onBot && this.rest <= 0 && bot > 25; if (falling) this.ot = Math.min(this.ot, 6) // on a long drop, fish near the top let it go by
     if (!this.f) {
-      this.scan -= dt; if (this.scan <= 0) { this.scan = .3; let best = null, bs = 0; const R = this.ot > 5 ? 26 : 11; for (const f of this.school.near(L.x, L.z, R)) { if (f.st !== 'cruise' || f.cool > 0 || (falling && !SPECIES[f.sp].deep && f.dep < bot - 8) || (T.min && this.school.weight(f) < T.min) || (f.legend && Math.random() > .06)) continue; const q = this.school.appeal(f, T.id, ld, v, this.tod, bot, W); const s = q.a * (1.15 - Math.hypot(f.x - L.x, f.z - L.z) / R * .7) * (.6 + Math.random() * .8); if (s > bs) { bs = s; best = f; this.q = q } } if (best && Math.random() < clamp(.16 + bs * .42) * (this.ot > 5 ? 1.25 : 1)) { this.f = best; best.st = 'follow'; best.t = 0; best.insp = .5 + Math.random() * 1.6 } else if (this.ot > 20) { this.ot = 7; this.ui.quiet() } }
+      this.scan -= dt; if (this.scan <= 0) { this.scan = .3; let best = null, bs = 0; const R = this.ot > 5 ? 26 : 11; for (const f of this.school.near(L.x, L.z, R)) { if (f.st !== 'cruise' || f.cool > 0 || (falling && !SPECIES[f.sp].deep && f.dep < bot - 8) || (T.min && this.school.weight(f) < T.min) || (f.legend && Math.random() > .06)) continue; const q = this.school.appeal(f, T.id, ld, v, this.tod, bot, W); const s = q.a * (1.15 - Math.hypot(f.x - L.x, f.z - L.z) / R * .7) * (.6 + Math.random() * .8); if (s > bs) { bs = s; best = f; this.q = q } } if (best && Math.random() < clamp(.16 + bs * .42) * (this.ot > 5 ? 1.25 : 1)) { this.f = best; best.st = 'follow'; best.t = 0; best.insp = .5 + Math.random() * 1.6; best.need = 1 + (Math.random() * (T.live ? 2 : 3) | 0); best.tw = 0; best.int = 1; best.lastTw = 9; this.ui.coach('twitch') } else if (this.ot > 20) { this.ot = 7; this.ui.quiet() } }
     } else {
       const f = this.f, dx = lp.x - f.x, dz = lp.z - f.z, dy = Math.abs(lp.y - f.y), d = Math.hypot(dx, dz, dy > 1.2 ? dy : 0), hl = f.m * .55
       if (this.bite > 0) { this.bite -= dt; f.x = lp.x - Math.sin(f.h) * hl; f.z = lp.z - Math.cos(f.h) * hl; f.y = damp(f.y, lp.y - .25, 3, dt); f.h += Math.sin(this.ot * 9) * dt * 2; f.amp = .05; if (T.mode === 'bob') this.ly -= 0; if (Math.random() < dt * 6) this.fx.rip.drop(L.x, L.z, .22, -.07, .08); if (this.bite <= 0) { this.ui.toast('It let go. Tap SWING the moment it takes.'); this.ui.bite(false); sfx.lose(); if (T.live) this.useBait(); this.reject(null, true) } return }
       const m = f.m * .5 + .16; const back = f.h; this.school.steer(f, lp.x - Math.sin(back) * hl * .4, clamp(lp.y - .06, -bot + .15, -.12), lp.z - Math.cos(back) * hl * .4, d > 5 ? 2.4 : d > m + .5 ? 1.35 + v * .7 : Math.max(.12, v * .95), dt, 4)
-      if (d < m + .55) { f.t += dt; if (f.t > f.insp) { const q = this.school.appeal(f, T.id, ld, v, this.tod, bot, W); if (this.nib > 0) { this.nibT -= dt; if (this.nibT <= 0) { this.nib--; if (this.nib > 0) this.nibble(); else this.take() } } else if (Math.random() < clamp(.12 + q.a * .82, .05, .97)) { this.nib = 1 + (T.live ? 1 + (Math.random() * 2 | 0) : Math.random() < .5 ? 1 : 0); this.nibT = .1 } else this.reject(q.a < .75 ? q.why : null) } } else f.t = Math.max(0, f.t - dt * .3)
+      // a lure that just sits loses the fish; a twitch (tap TWITCH) wakes it up, and it strikes on the pause after enough of them
+      f.lastTw = (f.lastTw ?? 9) + dt
+      if (f.need) { f.int = (f.int ?? 1) - dt * (v > .25 ? .07 : T.live ? .2 : .3); if (f.int <= 0) { this.reject('twitch'); return } }
+      const ready = !f.need || (f.tw >= f.need && f.lastTw < 1.8)
+      if (d < m + .55) { f.t += dt; if (f.t > f.insp && (ready || this.nib > 0)) { const q = this.school.appeal(f, T.id, ld, v, this.tod, bot, W); if (this.nib > 0) { this.nibT -= dt; if (this.nibT <= 0) { this.nib--; if (this.nib > 0) this.nibble(); else this.take() } } else if (Math.random() < clamp(.12 + q.a * .82, .05, .97)) { this.nib = 1 + (T.live ? 1 + (Math.random() * 2 | 0) : Math.random() < .5 ? 1 : 0); this.nibT = .1 } else this.reject(q.a < .75 ? q.why : null) } } else f.t = Math.max(0, f.t - dt * .3)
       if (dist < 3.4 && this.f && !this.bite && Math.random() < dt * .8) this.reject(null)
     }
   }
@@ -125,12 +131,33 @@ export class Fishing {
     const amp = tired ? .012 : this.mode === 'jump' ? .13 : run ? .07 : .045; M.userData.bend.x += dt * (tired ? 5 : this.mode === 'jump' ? 30 : run ? 22 : 13); M.userData.bend.y = damp(M.userData.bend.y, amp, 6, dt); M.userData.bend.z = Math.sin(this.ftm * 5) * (this.mode === 'jump' ? .9 : .2)
     M.position.set(x, this.fy + seaY(x, z), z); M.rotation.set(this.mode === 'jump' ? lerp(-1.0, .9, clamp(this.jT)) : 0, this.fh, tired ? damp(M.rotation.z, 1.25, 3, dt) : this.mode === 'jump' ? Math.sin(this.jT * 14) * .8 : Math.sin(this.ftm * 3) * .2, 'YXZ'); f.x = x; f.z = z; f.y = this.fy
     if (this.fy > -.4 && this.mode !== 'jump' && Math.random() < dt * (tired ? 1.2 : 7)) { this.fx.rip.drop(x, z, .28, -.08, .16); if (!tired && Math.random() < .3) { this.fx.splash(x, z, .25 + F * .2); if (Math.random() < .5) sfx.plop(.6) } }
+    if (this.shark(dt, x, z, turns)) return
     if (!this.inked && this.dp < 6 && this.D < 34) { this.inked = true; this.ui.ink(); sfx.splash(1); this.fx.splash(x, z, 1.2) }
     if (this.D < 12 + f.m * 3 && !this.seen && this.fy > -1.2) { this.seen = true; this.ui.seen(f) }
     if (this.D < 2.5 + (f.m > 1.15 ? f.m * .3 : 0) && this.dp < 1.7) { if (this.st < .22) { this.useBaitIf(); this.end(true); return } else { this.mode = 'run'; this.mt = 1.8; this.D = 2.9 + (f.m > 1.15 ? f.m * .4 : 0); this.ui.event('It saw the boat!') ; this.fx.splash(x, z, 1) } }
     if (this.ftm > .5) { this.lure.set(x + Math.sin(this.fh) * f.m * .5, this.fy, z + Math.cos(this.fh) * f.m * .5) }
   }
   useBaitIf() { if (this.tk.live) this.useBait() }
+  // A shark homes in on the hooked fish from out beyond it. Reel it to the boat before the shark closes the gap; sharks won't come right up to the boat.
+  // Returns true if the shark took the fish.
+  shark(dt, x, z, turns) {
+    if (this.shkAt > 0 && !this.shk && this.st < this.shkAt && this.D > 13 && this.dp < 4) {
+      const sp = Math.random() < .15 ? 'white' : Math.random() < .5 ? 'hammer' : 'blacktip', S = SPECIES[sp], m = sp === 'white' ? 2.3 : sp === 'hammer' ? 1.9 : 1.4
+      const mesh = fishMesh(sp); mesh.scale.setScalar(m / .643 / S.l * sizeUp(m)); this.scene.add(mesh)
+      this.shk = { sp, m, mesh, g: 12 + Math.random() * 4, spd: (sp === 'white' ? 3.35 : 3.1) * (.95 + Math.random() * .1), w: Math.random() * 6, h: 0 }; this.shkAt = -1
+      this.save.sharkSeen = 1; this.ui.event(`Shark! Reel in fast!`, true); this.ui.toast(`A ${S.name.toLowerCase()} is after your fish. Wind hard and ride the red if you have to: get it to the boat before the shark gets it.`, 6000); sfx.splash(1); haptic(3)
+    }
+    const k = this.shk; if (!k) return false
+    k.g += (1.1 * Math.min(turns, 3.6) - k.spd) * dt;   // the gap closes at the shark's speed; only winding hard (about 3 turns a second, into the red) out-paces it
+    k.w += dt
+    const d = this.D + k.g, wob = Math.sin(k.w * 1.3) * Math.min(1, k.g / 6) * .35, a = this.a + wob / Math.max(4, d), sx = this.foot.x + Math.sin(a) * d, sz = this.foot.z + Math.cos(a) * d, sy = -.13 * k.m + seaY(sx, sz)
+    const M = k.mesh, hd = Math.atan2(x - sx, z - sz); k.h += clamp(wrapPi(hd - k.h), -1, 1) * Math.min(1, dt * 4); M.position.set(sx, sy, sz); M.rotation.set(0, k.h, Math.sin(k.w * 3) * .12, 'YXZ'); M.userData.bend.x += dt * 16; M.userData.bend.y = .06
+    if (Math.random() < dt * 8) this.fx.rip.drop(sx, sz, .3, -.08, .2)
+    if (this.D < 8.5) { this.sharkGone(); this.ui.event('The shark turned away!'); return false }
+    if (k.g <= 0) { this.fx.splash(x, z, 2.2); sfx.splash(1.3); haptic(3); this.sharkGone(); this.end(false, 'A shark ate your fish!'); this.ui.toast('Next time a shark shows up, reel harder, even into the red. A snapped line costs less than a lost fish.', 6500); return true }
+    return false
+  }
+  sharkGone() { const k = this.shk; if (!k) return; this.scene.remove(k.mesh); k.mesh.material.dispose(); this.shk = null }
   // too big to lift: it lies beside the boat, rolled so its flank shows
   alongside(dt) {
     this.ct += dt; const c = this.cam, S = this.cm, L = this.cml, asp = c.aspect, land = asp > 1.1; let rel = wrapPi(this.yaw - this.boat.h); const want = clamp(rel, -1.55, 1.55); this.yaw += (want - rel) * Math.min(1, dt * 3)
