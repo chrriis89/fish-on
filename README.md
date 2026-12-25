@@ -32,6 +32,8 @@ You start with $10 on the lake. Money comes only from catching fish. At first yo
 - The **ocean** opens for good the first time you hold $100.
 - The **Amazon River** opens for good once you have caught an ocean fish and hold $200 while on the ocean.
 
+Open the map and tap **Head to the bait shop** to go straight to Sully's without driving there.
+
 ### Live bait and the bait tank
 The tank on the back deck holds 12 fish you caught yourself, and they swim in it while you drive.
 

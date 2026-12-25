@@ -90,3 +90,4 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 @media (orientation:portrait) and (max-width:600px){#rig{right:calc(14px + var(--sr));bottom:calc(272px + var(--sb))}#pips{top:auto;bottom:calc(336px + var(--sb))}}
 @media (min-width:760px) and (min-height:700px){#rig{right:calc(250px + var(--sr))}#pips{font-size:22px}}
 #fight span.shark { color: #ff5a3c; font-weight: 700 }
+.sheet header.wrap{flex-wrap:wrap}.toshop{order:10;flex:0 0 100%;height:44px;font-size:19px}.toshop:disabled{opacity:.6}

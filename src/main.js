@@ -61,7 +61,7 @@ async function start() {
   const env = new Env(r, scene), world = new World(scene); await stage(SEA ? 'Filling the ocean' : AMZ ? 'Filling the river' : 'Filling the lake', 20); const rip = new Ripples(r), water = new Water(r, rip), pipe = new Pipeline(r); over.add(water.mesh); water.onMirror = on => world.mirror(on)
   over.add(new THREE.HemisphereLight(0xffffff, 0x99aabb, 1.2)); const oSun = new THREE.DirectionalLight(0xffffff, 1); over.add(oSun)
   await stage('Launching the boat', 26)
-  const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12
+  const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); const moor = () => { boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12; boat.v = boat.vh = boat.thr = boat.steer = 0; boat.hit = null }; moor()
   await stage('Stocking the fish', 32)
   const school = new School(scene), fx = new FX(over, rip), line = new Line(over)
   const on = {}, G = { scene, over, cam, boat, school, fx, line, save, world, env, canvas, persist, on }
@@ -93,6 +93,11 @@ async function start() {
   }; setTimeout(() => tank.id && tank.load(), 6000)
   on.time = async k => { root.append(fade); fade.style.opacity = 1; await new Promise(r => setTimeout(r, 450)); await setTime(k); fade.style.opacity = 0; setTimeout(() => fade.remove(), 600) }
   on.shop = () => { hud.mode = 'shop'; shopT = 0; engine(0, 0); hud.refresh(); hud.openShop(); hud.onClose = () => { hud.mode = 'drive'; hud.refresh() } }
+  // straight to the bait shop from the map: tie up at Sully's dock and walk in
+  let heading = false; on.toShop = async () => {
+    if (heading) return; heading = true; hud.closeSheet(); hud.busy = true; hud.refresh(); root.append(fade); void fade.offsetWidth; fade.style.opacity = 1; await new Promise(r => setTimeout(r, 480))
+    if (hud.mode === 'fish') fishing.exit(); moor(); chase.yaw = boat.h; chase.off = 0; hud.way = null; hud.busy = false; on.shop(); cut.m = 'shop'; cut.t = 1; fade.style.opacity = 0; setTimeout(() => fade.remove(), 600); heading = false
+  }
   const fade = document.createElement('div'); fade.style.cssText = 'position:absolute;inset:0;background:#081c22;opacity:0;transition:opacity .45s'
   // ---- title
   const ORDER = Object.keys(PLACES), openTo = { lake: 1, ocean: SEA || save.sea, amazon: AMZ || save.river }, opens = { ocean: `opens at $${OCEAN_AT}`, amazon: `$${AMAZON_AT} on the ocean` }
