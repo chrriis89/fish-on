@@ -12,13 +12,18 @@ A 3D fishing game for phones and tablets. It runs in the browser: open the link,
 | Stop and fish | **Fish here** | F |
 | Look and aim | Drag the open view | Drag |
 | Cast | Hold the reel, let go | Hold C, let go |
+| Twitch the lure | **TWITCH** while a fish follows | Space |
 | Set the hook | **SWING** when it lights up | Space |
-| Reel | Circle your right thumb counter-clockwise | Hold R |
+| Reel | Circle your right thumb clockwise | Hold R |
 | Fight | Lean the rod pad against the fish; pull it down when the fish jumps | A / D, S |
 | Map | Tap the round map | M |
 
 Keep the needle on the balance meter in the gold by reeling at a steady pace. Too fast and the rod snaps, too slow and the fish shakes free.
 If fish follow but turn away, the message tells you why: switch lure, change depth, or change speed.
+
+A following fish won't take a lure or bait that just sits there. Give it a twitch, or two or three (each fish wants a different number), and it strikes on the pause after. Leave it still and the fish loses interest and swims off.
+
+On the ocean, a shark may come for your fish once it tires and starts coming in. Reeling at a steady gold pace is too slow to stay ahead of it: wind hard and ride the red to get the fish to the boat first. Sharks won't come right up to the boat.
 
 ## Lake, ocean and Amazon
 
@@ -26,6 +31,13 @@ You start with $10 on the lake. Money comes only from catching fish. At first yo
 
 - The **ocean** opens for good the first time you hold $100.
 - The **Amazon River** opens for good once you have caught an ocean fish and hold $200 while on the ocean.
+
+### Live bait and the bait tank
+The tank on the back deck holds 12 fish you caught yourself, and they swim in it while you drive.
+
+- **Ocean:** the commercial license comes with a **sabiki rig**. Tap **Sabiki rig** to swap it for your rod, cast, let it sink, and tap **JIG**. Up to six mackerel hook themselves one by one; reel up when you have enough, before they shake loose. Tap **Rod and reel** to go back to big game.
+- **Lake:** any bluegill you land can go in the tank instead of being sold or released. No license needed.
+- Live mackerel and live bluegill are then in the tackle box. They can't be bought.
 
 Each place has its own bait, lures, rods and jobs; cash, the license, line, sinkers, boat upgrades and the fish book are shared. The place is picked at load time in `src/place.js`, so only that place is built.
 
