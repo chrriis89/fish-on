@@ -1,0 +1,4 @@
+import {MeshoptSimplifier as S} from 'meshoptimizer';import fs from 'fs';await S.ready;const o=JSON.parse(fs.readFileSync('/tmp/v/angler.json'));const out={};
+for(const k in o){const m=o[k],n=m.p.length/3,A=new Float32Array(n*6);for(let i=0;i<n;i++){A.set(m.n.slice(i*3,i*3+3),i*6);A.set(m.c.slice(i*3,i*3+3),i*6+3)}const[idx,err]=S.simplifyWithAttributes(Uint32Array.from(m.i),Float32Array.from(m.p),3,A,6,[.6,.6,.6,2.5,2.5,2.5],null,({body:8000,upper:500,fore:2600}[k])*3,.05);
+const mp=new Map,p=[],nn=[],c=[],ii=[];for(const i of idx){if(!mp.has(i)){mp.set(i,p.length/3);p.push(...m.p.slice(i*3,i*3+3).map(v=>+v.toFixed(4)));nn.push(...m.n.slice(i*3,i*3+3).map(v=>+v.toFixed(2)));c.push(...m.c.slice(i*3,i*3+3).map(v=>+v.toFixed(3)))}ii.push(mp.get(i))}out[k]={p,n:nn,c,i:ii};console.log(k,m.i.length/3,'->',ii.length/3,err)}
+fs.writeFileSync('public/data/angler.json',JSON.stringify(out));

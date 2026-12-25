@@ -19,6 +19,7 @@ export const SPECIES = BIG ? O.SPECIES : LAKE_SPECIES
 export const LEGEND = BIG ? O.LEGEND : { sp: 'largemouth', name: 'Old Moses', len: 29.5, spot: 'lily', pay: 250, on: ['frog', 'swimbait'] }
 // run: how deep the lure works, top: stays on the surface, aff: how much each species likes it
 export const TACKLE = BIG ? O.TACKLE : [
+  { id: 'gill', name: 'Live Bluegill', kind: 'Live bait', live: 1, tank: 1, up: 130, run: 2.6, mode: 'bob', aff: { pike: 1.9, largemouth: 1.7, catfish: 1.5, walleye: .8, laketrout: .9, smallmouth: .5, sturgeon: .3 }, tip: 'Straight from your bait tank. Big pike, bass and catfish cannot resist.' },
   { id: 'worm', name: 'Nightcrawler', kind: 'Live bait', live: 1, pack: 12, price: 4, up: 25, run: 1.3, mode: 'bob', aff: { bluegill: 1.25, crappie: .5, largemouth: .55, smallmouth: .6, trout: .75, catfish: .8, walleye: .6, pike: .1, sturgeon: 1.1, laketrout: .4 }, tip: 'Fishes under a bobber. Catches a bit of everything.' },
   { id: 'cricket', name: 'Cricket', kind: 'Live bait', live: 1, pack: 12, price: 4, up: 1.5, run: .8, mode: 'bob', aff: { bluegill: 1.6, trout: 1, crappie: .6, smallmouth: .35, largemouth: .2 }, tip: 'Panfish candy. Drop it beside docks and pads.' },
   { id: 'minnow', name: 'Shiner Minnow', kind: 'Live bait', live: 1, pack: 8, price: 7, up: 20, run: 2.4, mode: 'bob', aff: { crappie: 1.6, walleye: 1.15, pike: .8, smallmouth: .8, largemouth: .85, catfish: .5, trout: .7, laketrout: 1.5 }, tip: 'Swims for you. Best around brush and rock.' },
@@ -33,7 +34,12 @@ export const TACKLE = BIG ? O.TACKLE : [
   { id: 'deep', name: 'Deep Diver', kind: 'Lure', price: 45, up: 14, run: 5.5, mode: 'swim', aff: { walleye: 1.6, smallmouth: 1, pike: .9, trout: .8, largemouth: .5 }, tip: 'Long bill, eighteen feet down. Walleye love it.' },
   { id: 'swimbait', name: 'Jointed Swimbait', kind: 'Lure', price: 70, up: 40, run: 2.6, mode: 'swim', aff: { pike: 1.7, largemouth: 1.15, walleye: .6 }, big: 1, tip: 'A big meal for a big fish. Few bites, heavy ones.' },
 ]
-export const TK = Object.fromEntries(TACKLE.map(t => [t.id, t]))
+// the sabiki rig catches live bait: it is swapped in for the rod, so it is never tied on like a lure
+export const SABIKI = { id: 'sabiki', name: 'Sabiki rig', kind: 'Bait rig', mode: 'sabiki', up: 5, aff: {}, tip: 'Six tiny feathered hooks. Drop it, tap JIG, and bring up mackerel a few at a time.' }
+export const TK = Object.fromEntries([...TACKLE, SABIKI].map(t => [t.id, t]))
+// live bait you catch yourself goes in the bait tank: which kind swims here, and how many fit
+export const BAITS = { mack: 'mackerel', gill: 'bluegill' }, TANKBAIT = TACKLE.find(t => t.tank)?.id || null, TANK = 12
+export const SHOP = TACKLE.filter(t => !t.tank)
 // max: heaviest fish the line is built for. Anything much bigger will probably break it.
 export const RODS = BIG ? O.RODS : [
   { id: 'r1', name: 'Dockside', price: 0, str: 1, max: 5, reel: 1, cast: 24, note: 'Honest, bendy, a little tired. Fine for panfish and small bass.' },

@@ -2,6 +2,9 @@
 import * as THREE from 'three'
 import { Kit, at, rbox, loft } from './build.js'
 import { geom } from './models.js'
+import { fishMesh } from './fish.js'
+import { BAITS } from './species.js'
+import { sabikiRig } from './bait.js'
 const S = (x, y, z) => { const g = new THREE.SphereGeometry(1, 20, 14); g.scale(x, y, z); return g }
 // tapered body from [z, rx, ry, cy] rings, painted back to belly
 export function body(rings, back, side, belly, stripes) { const n = 20, rr = rings.map(([z, rx, ry, cy = 0]) => { const r = []; for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; r.push([Math.sin(a) * rx, cy + Math.cos(a) * ry, z]) } return r }); const g = loft(rr, true, [0, 0, rings[rings.length >> 1][0]]); const P = g.attributes.position, c = new Float32Array(P.count * 3), B = new THREE.Color(back), D = new THREE.Color(side), W = new THREE.Color(belly), q = new THREE.Color(); for (let i = 0; i < P.count; i++) { const k = i % (n + 1), h = Math.cos(k / n * 6.2832); h > .1 ? q.copy(D).lerp(B, Math.min(1, (h - .1) * 1.7)) : q.copy(D).lerp(W, Math.min(1, (.1 - h) * 1.5)); if (stripes && Math.sin(P.getZ(i) * stripes) > .35 && h > -.5) q.multiplyScalar(.35); c.set([q.r, q.g, q.b], i * 3) } g.setAttribute('color', new THREE.BufferAttribute(c, 3)); return g }
@@ -57,13 +60,15 @@ Object.assign(make, {
   bucktail(k) { k.add('gloss', S(.0120, .0125, .0145), 0xe8c21e, at(0, 0, .026)); k.add('gloss', S(.0123, .006, .0135), 0xd8401c, at(0, .0055, .0265)); eye(k, .0100, .002, .031, .0036); hook(k, 0, .003, -.006, 2); skirt(k, .014, 60, .062, [0xf4efe0, 0xe8c21e, 0xf4efe0, 0xc8361c], .007) },
   paddle(k) { k.add('gloss', body([[.088, .001, .002], [.080, .0110, .0135], [.052, .0170, .0235], [.012, .0165, .0225], [-.030, .0098, .0130], [-.062, .0040, .0052], [-.074, .0030, .0034]], 0x3a5a2c, 0xc8b45a, 0xf6eccb, 0)); k.add('gloss', body([[.078, .0118, .006, -.004], [.050, .0172, .0085, -.010], [.012, .0168, .008, -.010]], 0xd8542a, 0xd8542a, 0xd8542a)); k.add('gloss', S(.013, .019, .0035), 0xc8542a, at(0, -.006, -.080, .35)); for (let i = 0; i < 3; i++) k.add('gloss', S(.0010, .010, .0024), 0x1d2a18, at(.0166, .004, .044 - i * .020)); for (let i = 0; i < 3; i++) k.add('gloss', S(.0010, .010, .0024), 0x1d2a18, at(-.0166, .004, .044 - i * .020)); k.add('leather', S(.0009, .009, .013), 0x3a5a2c, at(0, .026, .010, .4)); eye(k, .0128, .005, .066, .0058); hook(k, 0, .020, .010, 2.4); treble(k, 0, -.023, .020, 1.6) },
 })
-export function lureModel(id) { const k = new Kit(); make[id](k); const g = k.group(false); return g }
+// live bait from the tank is the real fish, hooked through the back, still kicking
+const alive = (sp, len) => { const g = new THREE.Group(), m = fishMesh(sp), k = new Kit(), s = len / .643; m.scale.setScalar(s); m.position.z = -len * .06; m.castShadow = false; g.add(m); hook(k, 0, len * .15, len * .08, 1.5); g.add(k.group(false)); g.userData.kick = m.userData.bend; return g }
+export function lureModel(id, icon) { if (BAITS[id]) return alive(BAITS[id], id === 'gill' ? .095 : .15); if (id === 'sabiki') return sabikiRig(icon).g; const k = new Kit(); make[id](k); const g = k.group(false); return g }
 export function bobber() { const k = new Kit(); k.add('gloss', new THREE.SphereGeometry(.026, 24, 12, 0, 6.2832, 0, Math.PI / 2), 0xd8321c); k.add('gloss', new THREE.SphereGeometry(.026, 24, 12, 0, 6.2832, Math.PI / 2, Math.PI / 2), 0xf6f3ea); k.add('gloss', new THREE.CylinderGeometry(.0265, .0265, .003, 24), 0x141414); k.rod('gloss', [0, -.05, 0], [0, .062, 0], .0035, .0028, 0xf0c33a, 8); k.add('gloss', new THREE.SphereGeometry(.005, 8, 8), 0xd8321c, at(0, .064, 0)); return k.group(false) }
 
 // the rod in your hands: grip at the origin, tip along +Y. Bends in the vertex shader.
 export const ROD_LEN = 1.95
 export function rodModel(handGeo, skin, tier = 0) {
-  const g = new THREE.Group(), k = new Kit(), acc = [0x8e1f14, 0x1d5c74, 0xb98a35, 0x7c2fa0][tier], blank = [0x2b2320, 0x16262e, 0x1a1512, 0x17121c][tier]
+  const g = new THREE.Group(), k = new Kit(), acc = [0x8e1f14, 0x1d5c74, 0xb98a35, 0x7c2fa0, 0x1f9c8a][tier], blank = [0x2b2320, 0x16262e, 0x1a1512, 0x17121c, 0xd8d2c0][tier]
   k.add('leather', new THREE.CylinderGeometry(.0155, .0125, .22, 18), 0x9c6a3e, at(0, -.17, 0)); k.add('leather', new THREE.CylinderGeometry(.013, .0165, .10, 18), 0x9c6a3e, at(0, .115, 0)); k.add('rubber', new THREE.CylinderGeometry(.0135, .0135, .14, 16), 0x17181b, at(0, 0, 0)); k.add('metal', new THREE.CylinderGeometry(.0148, .0148, .012, 18), 0xc9a24a, at(0, .062, 0)); k.add('metal', new THREE.CylinderGeometry(.0165, .0165, .012, 18), 0xc9a24a, at(0, -.284, 0)); k.add('gloss', new THREE.CylinderGeometry(.0145, .0145, .02, 18), acc, at(0, -.058, 0))
   // baitcaster body on top of the grip, facing the angler (+Z)
   k.add('metal', rbox(.052, .058, .034, .014, 4), 0x3a3e44, at(0, .012, .030)); for (const s of [-1, 1]) { k.add('metal', new THREE.CylinderGeometry(.027, .029, .012, 28).rotateZ(1.571), s > 0 ? 0x2a2d32 : 0x3a3e44, at(s * .030, .012, .034)); k.add('metal', new THREE.TorusGeometry(.0265, .0016, 8, 30).rotateY(1.571), acc === 0xb98a35 ? 0xd9ae4a : acc, at(s * .0365, .012, .034)) } k.add('leather', new THREE.CylinderGeometry(.017, .017, .040, 20).rotateZ(1.571), 0xd9cf9a, at(0, .014, .046))

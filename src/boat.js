@@ -5,6 +5,7 @@ import { canvasTex, clamp, lerp, smooth, damp } from './util.js'
 import { height, shore } from './lake.js'
 import { U } from './env.js'
 import { swell } from './sea.js'
+import { TANKBAIT } from './species.js'
 const Z0 = -2.9, Z1 = 3.3, LEN = Z1 - Z0
 const hw = t => 1.15 * (1 - Math.pow(clamp((t - .46) / .54), 2.5) * .90), sheer = t => .54 + .13 * t * t, keel = t => -.30 + .70 * Math.pow(clamp((t - .52) / .48), 2.3)
 export const PAINTS = { ember: ['#7d1510', '#d9471b', '#f4e9d8'], lagoon: ['#063d4a', '#17a2a0', '#f2efe2'], midnight: ['#0a1230', '#3a57c4', '#dfe6f2'], forest: ['#12301c', '#7fae3a', '#f0ead2'] }
@@ -46,7 +47,7 @@ export class Boat {
     this.carpet = new THREE.MeshStandardMaterial({ roughness: .97, envMapIntensity: .35, map: canvasTex(256, 256, (g, w) => { g.fillStyle = '#4b4e53'; g.fillRect(0, 0, w, w); for (let i = 0; i < 26000; i++) { const v = 45 + Math.random() * 75 | 0; g.fillStyle = `rgba(${v},${v + 2},${v + 6},.55)`; g.fillRect(Math.random() * w, Math.random() * w, 1.5, 1.5) } }, { repeat: true }) })
     deck(.62, 3.12, .555, .5); deck(-2.86, -1.18, .515, .46); deck(-1.18, .62, .10, .06)
     const hatch = (x, z, w, d, y) => { k.add('rubber', rbox(w, .016, d, .03), 0x33363b, at(x, y + .004, z)); k.add('metal', rbox(.07, .012, .035, .005), 0xd8dadd, at(x, y + .015, z - d * .36)) }
-    hatch(-.42, 1.35, .62, .95, .555); hatch(.42, 1.35, .62, .95, .555); hatch(0, 2.22, .7, .5, .56); hatch(-.4, -1.75, .6, .6, .515); hatch(.4, -1.75, .6, .6, .515)
+    hatch(-.42, 1.35, .62, .95, .555); hatch(.42, 1.35, .62, .95, .555); hatch(0, 2.22, .7, .5, .56); if (!TANKBAIT) hatch(-.4, -1.75, .6, .6, .515); hatch(.4, -1.75, .6, .6, .515)
     // cockpit side panels
     for (const s of [-1, 1]) k.add('leather', rbox(.05, .40, 1.8, .02), 0x3a3d42, at(s * .985, .31, -.28))
     this.kit = k

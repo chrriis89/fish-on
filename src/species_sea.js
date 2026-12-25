@@ -17,6 +17,7 @@ export const SPECIES = {
 }
 export const LEGEND = { sp: 'white', name: 'The Duchess', len: 228, spot: 'bank', pay: 3000, on: ['bonito', 'tunahead'] }
 export const TACKLE = [
+  { id: 'mack', name: 'Live Mackerel', kind: 'Live bait', live: 1, tank: 1, up: 1200, min: 12, run: 3.2, mode: 'bob', aff: { marlin: 1.8, sail: 1.7, tuna: 1.6, hammer: 1.4, white: 1.1, blacktip: 1.4, grouper: 1.4, cuda: 1.3, sword: 1.3, mahi: 1, sixgill: .8, gsquid: 1 }, tip: 'Straight from your bait tank. The best big game bait there is.' },
   { id: 'shrimp', name: 'Live Shrimp', kind: 'Live bait', live: 1, pack: 12, price: 6, up: 20, run: 2.4, mode: 'bob', aff: { snapper: 1.5, cuda: .5, grouper: .6, mahi: .5, blacktip: .15, tile: 1 }, tip: 'Everything on the reef eats shrimp.' },
   { id: 'mullet', name: 'Live Mullet', kind: 'Live bait', live: 1, pack: 8, price: 16, up: 130, min: 3, run: 2.6, mode: 'bob', aff: { cuda: 1.4, grouper: 1.3, blacktip: 1.2, sail: 1.1, tuna: .7, mahi: .9, snapper: .4, hammer: .4 }, tip: 'A big swimming meal. Reef, flats and blue water.' },
   { id: 'squid', name: 'Whole Squid', kind: 'Live bait', live: 1, pack: 8, price: 14, up: 420, min: 2, run: 7, mode: 'bob', aff: { grouper: 1.5, snapper: 1.2, tuna: 1, mahi: .8, blacktip: .5, tile: 1.7, sword: 1.7, sixgill: .4, gsquid: 1.1 }, tip: 'Drifts deep, down where grouper and tuna feed.' },

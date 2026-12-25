@@ -57,4 +57,4 @@ def mesh(fn,lo,hi,s):
     ao=np.ones(len(v)); 
     for k,w in((3,.5),(8,.35),(16,.25)): ao-=w*np.clip(1-g(v+n*s*k)/(s*k),0,1)
     return dict(p=v.round(5).ravel().tolist(),n=n.round(4).ravel().tolist(),c=(col*np.clip(ao,.25,1)[:,None]).round(4).ravel().tolist(),i=f.ravel().tolist())
-json.dump(dict(driver=mesh(driver,(-.42,-.46,-.24),(.42,.92,.74),.0105),hand=mesh(hand,(-.06,-.42,-.60),(.18,.09,.05),.0036)),open('/tmp/v/sdf.json','w'))
+if __name__=='__main__': json.dump(dict(driver=mesh(driver,(-.42,-.46,-.24),(.42,.92,.74),.0105),hand=mesh(hand,(-.06,-.42,-.60),(.18,.09,.05),.0036)),open('/tmp/v/sdf.json','w'))

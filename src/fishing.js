@@ -9,39 +9,46 @@ import { SEA, BIG } from './place.js'
 import { seaY } from './sea.js'
 import { isSea } from './seafish.js'
 import { sfx, dragSound, haptic } from './audio.js'
+import { Sabiki } from './bait.js'
 const V = THREE.Vector3
 export class Fishing {
   constructor(g) { // g: { scene, over, cam, boat, school, fx, line, save, ui }
-    Object.assign(this, g); this.state = 'off'; this.lure = new V(); this.yaw = 0; this.pitch = -.12; this.lean = 0; this.bow = 0; this.reel = 0; this.spin = 0; this.T = 0; this.bob = bobber(); this.bob.visible = false; this.bob.scale.setScalar(1.7); this.over.add(this.bob); this.lureG = new THREE.Group(); this.scene.add(this.lureG); this.foot = new V(); this.sw = 0; this.kick = new V(); this.zoom = 58; this.hold = new THREE.Group(); this.cam.add(this.hold); this.lookT = 0; this.equip(); this.line.visible = false
+    Object.assign(this, g); this.state = 'off'; this.lure = new V(); this.yaw = 0; this.pitch = -.12; this.lean = 0; this.bow = 0; this.reel = 0; this.spin = 0; this.T = 0; this.bob = bobber(); this.bob.visible = false; this.bob.scale.setScalar(1.7); this.over.add(this.bob); this.lureG = new THREE.Group(); this.scene.add(this.lureG); this.foot = new V(); this.sw = 0; this.kick = new V(); this.zoom = 58; this.hold = new THREE.Group(); this.cam.add(this.hold); this.lookT = 0; if (SEA) this.sab = new Sabiki(this); this.equip(); this.line.visible = false
   }
   get rodD() { return RODS.find(r => r.id === this.save.rod) || RODS[0] }
-  get tk() { return TK[this.save.lure] }
+  // the sabiki rig comes with the commercial license, for catching mackerel on the ocean
+  get rig() { return !!this.sab && !!this.save.lic && this.save.rig === 'sabiki' }
+  get tk() { return this.rig ? TK.sabiki : TK[this.save.lure] }
+  swap() { this.save.rig = this.rig ? null : 'sabiki'; this.toReady(); this.equip() }
   // the sinker on the line, if this lure can carry one
-  get wt() { return this.tk.mode === 'top' ? null : WT[this.save.wt] || null }
+  get wt() { return this.tk.mode === 'top' || this.rig ? null : WT[this.save.wt] || null }
   get ln() { return LN[this.save.ln] || LINES[0] }
   get bobbing() { return this.tk.mode === 'bob' && !this.wt }
   // line out to the fish, counting how far down it is
   get far() { return Math.hypot(this.D, this.dp || 0) }
   equip() {
     this.school.ln = this.ln; this.line.w = this.ln.w; this.line.c.set(this.ln.c)
-    const tier = RODS.indexOf(this.rodD); if (this.tier !== tier) { if (this.rod) this.hold.remove(this.rod.g); this.rod = rodModel(this.boat.handGeo, this.boat.skin, tier); this.rod.g.visible = false; this.hold.add(this.rod.g); this.tier = tier }
-    this.lureG.clear(); this.lureM = lureModel(this.save.lure); this.lureM.scale.setScalar(1.9); this.lureG.add(this.lureM); if (this.wt) { const k = this.save.wt === 'w3' ? 1.7 : this.save.wt === 'w2' ? 1.25 : .85; this.lead = lureModel(this.save.wt); this.lead.scale.setScalar(1.7); this.lead.position.set(0, .05 + .03 * k, .11); this.lureG.add(this.lead) } this.lureG.visible = this.state !== 'off'
+    const tier = this.rig ? 4 : RODS.indexOf(this.rodD); if (this.tier !== tier) { if (this.rod) this.hold.remove(this.rod.g); this.rod = rodModel(this.boat.handGeo, this.boat.skin, tier); this.rod.g.visible = this.state !== 'off' && this.state !== 'caught'; this.hold.add(this.rod.g); this.tier = tier }
+    this.lureG.clear(); this.lureM = lureModel(this.tk.id); this.lureM.scale.setScalar(this.rig ? 1 : 1.9); this.lureG.add(this.lureM); if (this.wt) { const k = this.save.wt === 'w3' ? 1.7 : this.save.wt === 'w2' ? 1.25 : .85; this.lead = lureModel(this.save.wt); this.lead.scale.setScalar(1.7); this.lead.position.set(0, .05 + .03 * k, .11); this.lureG.add(this.lead) } this.lureG.visible = this.state !== 'off'
   }
   enter() { this.state = 'ready'; this.yaw = this.boat.h; this.pitch = -.16; this.rod.g.visible = true; this.lureG.visible = true; this.line.visible = true; this.pw = 0; this.boat.driver.visible = false }
   exit() { this.cleanup(); this.state = 'off'; this.rod.g.visible = false; this.lureG.visible = false; this.line.visible = false; this.bob.visible = false; this.boat.driver.visible = true; dragSound(0) }
-  cleanup() { if (this.f) { if (this.f.st !== 'hooked') { this.f.st = 'cruise'; this.f.tgt = null } this.f = null } this.bite = 0; this.bob.visible = false }
+  cleanup() { this.sab?.clear(); if (this.f) { if (this.f.st !== 'hooked') { this.f.st = 'cruise'; this.f.tgt = null } this.f = null } this.bite = 0; this.bob.visible = false }
+  onBait(n) { this.ui.on.tank(n, 'rig') }
+  // put the rod away while the angler tends the bait tank
+  stow(on) { this.toReady(); this.rod.g.visible = this.lureG.visible = this.line.visible = !on; this.bob.visible = false; this.boat.driver.visible = false }
   toReady() { this.cleanup(); this.state = 'ready'; this.T = 0; this.pw = 0; dragSound(0) }
-  charge() { if (this.state === 'ready') { if (this.tk.live && !(this.save.bait[this.tk.id] > 0)) { this.ui.toast(`You're out of ${this.tk.name.toLowerCase()}. Open the tackle box to switch.`); sfx.no(); return } this.state = 'charge'; this.pw = 0; this.pt = 0 } }
+  charge() { if (this.state === 'ready') { if (this.rig && !this.sab.room) { this.ui.toast('Your bait tank is full. Switch to your rod and reel and use some.'); sfx.no(); return } if (this.tk.live && !(this.save.bait[this.tk.id] > 0)) { this.ui.toast(this.tk.tank ? `No ${this.tk.id === 'mack' ? 'mackerel' : 'bluegill'} left in the bait tank. Catch more, or tie on something else.` : `You're out of ${this.tk.name.toLowerCase()}. Open the tackle box to switch.`); sfx.no(); return } this.state = 'charge'; this.pw = 0; this.pt = 0 } }
   release() {
-    if (this.state !== 'charge') return; const p = this.pw, R = lerp(6, this.rodD.cast, p); let d = R; const sx = Math.sin(this.yaw), sz = Math.cos(this.yaw), f = this.foot; while (d > 3 && depth(f.x + sx * d, f.z + sz * d) < .28) d -= .5
+    if (this.state !== 'charge') return; const p = this.pw, R = this.rig ? lerp(4.5, 12, p) : lerp(6, this.rodD.cast, p); let d = R; const sx = Math.sin(this.yaw), sz = Math.cos(this.yaw), f = this.foot; while (d > 3 && depth(f.x + sx * d, f.z + sz * d) < .28) d -= .5
     this.from = this.rod.tip(new V()); this.to = new V(f.x + sx * d, 0, f.z + sz * d); this.ft = 0; this.fT = .55 + d * .026; this.state = 'fly'; this.sw = 1; sfx.cast(); haptic(1)
   }
   land() {
-    this.state = 'water'; this.lure.copy(this.to); this.lure.y = this.bobbing ? 0 : -.02; this.rest = 0; this.told = 0; this.onBot = false; this.fx.splash(this.to.x, this.to.z, this.tk.big ? .8 : .4); sfx.plop(this.tk.big ? 1.2 : .8); this.ot = 0; this.scan = .8; this.nib = 0; this.bite = 0; this.spd = 0
+    this.state = 'water'; this.lure.copy(this.to); this.lure.y = this.bobbing ? 0 : -.02; this.rest = 0; this.told = 0; this.onBot = false; this.fx.splash(this.to.x, this.to.z, this.tk.big ? .8 : .4); sfx.plop(this.tk.big ? 1.2 : .8); if (this.rig) this.sab.drop(); this.ot = 0; this.scan = .8; this.nib = 0; this.bite = 0; this.spd = 0
     for (const f of this.school.near(this.to.x, this.to.z, 1.4)) if (f.y > -1.6) { f.st = 'flee'; f.t = 1.2; f.fa = Math.atan2(f.x - this.to.x, f.z - this.to.z) }
   }
   swing() {
-    this.sw = 1.2; if (this.state !== 'water') return; sfx.hook()
+    this.sw = 1.2; if (this.state !== 'water') return; sfx.hook(); if (this.rig) { this.sab.jig(); return }
     if (this.bite > 0) { const q = this.biteT - this.bite; this.hook(q) } else if (this.f && this.nib > 0) { this.ui.toast('Too soon. Wait for the full take.'); this.reject(null, true) } else { this.lure.addScaledVector(this.dirToFoot(), .5); this.fx.rip.drop(this.lure.x, this.lure.z, .3, -.05, .1) }
   }
   dirToFoot() { return new V(this.foot.x - this.lure.x, 0, this.foot.z - this.lure.z).normalize() }
@@ -68,8 +75,8 @@ export class Fishing {
     this.lean = damp(this.lean, inp.lean, 9, dt); this.bow = damp(this.bow, inp.bow, 10, dt); this.sw = Math.max(0, this.sw - dt * 2.6)
     if (this.state === 'charge') { this.pt += dt; this.pw = .5 - .5 * Math.cos(Math.min(this.pt * 2.3, 1e9)) }
     if (this.state === 'fly') { this.ft += dt; const t = Math.min(1, this.ft / this.fT); this.lure.lerpVectors(this.from, this.to, t); this.lure.y = lerp(this.from.y, 0, t) + Math.sin(t * Math.PI) * (1.2 + this.fT * 1.7); if (t >= 1) this.land() }
-    if ((this.rt2 = (this.rt2 || 0) - dt) <= 0 && this.state !== 'fight' && this.state !== 'caught' && !this.bite) { this.rt2 = .7; const w = this.state === 'water', a = w ? this.lure : this.foot, k = w ? 0 : 14; this.none = this.school.rove(a.x + Math.sin(this.yaw) * k, a.z + Math.cos(this.yaw) * k, this.tk.id, this.wt?.id, this.boat); if (w && this.none === 'deep' && !this.told && this.ot > 3) { this.told = 1; this.ui.toast(`${Math.round(depth(a.x, a.z) * 3.28)} ft deep here, and the fish are down there with it. Tie on a sinker, or head for a gold ring.`, 6500) } }
-    if (this.state === 'water') this.water(dt, v)
+    if ((this.rt2 = (this.rt2 || 0) - dt) <= 0 && this.state !== 'fight' && this.state !== 'caught' && !this.bite && !this.rig) { this.rt2 = .7; const w = this.state === 'water', a = w ? this.lure : this.foot, k = w ? 0 : 14; this.none = this.school.rove(a.x + Math.sin(this.yaw) * k, a.z + Math.cos(this.yaw) * k, this.tk.id, this.wt?.id, this.boat); if (w && this.none === 'deep' && !this.told && this.ot > 3) { this.told = 1; this.ui.toast(`${Math.round(depth(a.x, a.z) * 3.28)} ft deep here, and the fish are down there with it. Tie on a sinker, or head for a gold ring.`, 6500) } }
+    if (this.state === 'water') this.rig ? this.sab.water(dt, v) : this.water(dt, v)
     if (this.state === 'fight') this.fight(dt, v, turns)
     if (this.state === 'caught') this.pose(dt)
     this.camera(dt); this.visuals(dt)
@@ -156,9 +163,9 @@ export class Fishing {
     const tip = rod.tip(); const L = this.lure; if (this.state === 'ready' || this.state === 'charge') { const w = this.boat.t; L.copy(tip); L.y -= .34; L.x += Math.sin(w * 2.1) * .015; L.z += Math.cos(w * 1.7) * .015 }
     const dir = new V().copy(L).sub(tip).normalize(); const inv = new THREE.Quaternion(); g.getWorldQuaternion(inv).invert(); dir.applyQuaternion(inv); let load = fight ? .30 + this.T * .95 : this.state === 'water' ? .05 + clamp(this.spin * .03, 0, .08) + (this.bite > 0 ? .30 : 0) + (this.dip || 0) * .06 : this.state === 'fly' ? .02 : this.state === 'charge' ? .14 : .03; load += this.sw > 0 && this.state === 'water' ? .15 * this.sw : 0; const B = rod.bend, shake = fight ? Math.sin(this.ftm * 31) * .012 * this.T : 0; B.x = damp(B.x, dir.x * load - (fight ? this.T * .30 * (1 + this.lean * .5) : 0) + shake, 12, dt); B.z = damp(B.z, dir.z * load, 12, dt); rod.tip(tip)
     // lure + bobber
-    const G = this.lureG, T = this.tk; G.visible = !(fight && this.ftm > .3) && this.state !== 'caught' && this.state !== 'off'; const toF = Math.atan2(tip.x - L.x, tip.z - L.z)
-    if (this.state === 'water' && this.bobbing) { this.dip = Math.max(0, (this.dip || 0) - dt * (this.bite > 0 ? .1 : 2.6)); const by = -.0 - (this.bite > 0 ? .16 : this.dip * .05) + Math.sin(this.boat.t * 2.2) * .006; const sy = seaY(L.x, L.z); this.bob.visible = true; this.bob.position.set(L.x, by + sy, L.z); this.bob.rotation.set(Math.sin(this.boat.t * 1.7) * .06 + this.dip * .5, 0, Math.cos(this.boat.t * 1.3) * .06); G.position.set(L.x, this.ly + sy, L.z); G.rotation.set(1.2, this.boat.t * .3, 0) } else { this.bob.visible = false; G.position.copy(L); if (this.state === 'water') { G.position.y += seaY(L.x, L.z); const w = this.boat.t; G.rotation.set(T.mode === 'top' ? .06 : -.12, toF + Math.sin(w * 22) * .22 * clamp(this.spd), Math.sin(w * 22 + 1) * .25 * clamp(this.spd), 'YXZ') } else G.rotation.set(-1.3, this.boat.t * .6, 0) }
-    if (this.state !== 'caught') { const e = this.le ||= new V(); e.copy(L); const sy = seaY(L.x, L.z); if (fight) e.y = Math.max(e.y, 0) + sy; else if (this.state === 'water') e.y += sy; { const dn = fight ? this.dp : this.state === 'water' && this.wt ? -L.y : 0; if (dn > .6) { const h = tip.y - sy; e.set(lerp(tip.x, L.x, h / (h + dn)), sy, lerp(tip.z, L.z, h / (h + dn))) } } if (this.state === 'water' && this.bobbing) e.set(L.x, Math.max(sy - .02, this.bob.position.y + .10), L.z); this.line.set(tip, e, fight ? clamp(.10 - this.T * .3, 0, .1) : this.state === 'water' ? clamp(.55 - this.spin * .25 - (this.bite > 0 ? .5 : 0), .02, .6) : this.state === 'fly' ? .5 : 0, cam, sy) }
+    const G = this.lureG, T = this.tk; if (this.lureM.userData.kick) { const b = this.lureM.userData.kick; b.x += dt * (this.f ? 26 : 12); b.y = this.f ? .11 : .05 } G.visible = !(fight && this.ftm > .3) && this.state !== 'caught' && this.state !== 'off'; const toF = Math.atan2(tip.x - L.x, tip.z - L.z)
+    if (this.rig && this.state === 'water') { this.dip = Math.max(0, (this.dip || 0) - dt * 2.2); this.bob.visible = false; G.position.set(L.x, L.y + seaY(L.x, L.z), L.z); G.rotation.set(Math.sin(this.boat.t * 1.6) * .05, toF + Math.sin(this.boat.t * .7) * .25, Math.sin(this.boat.t * 1.9) * .05 * (1 + this.sab.n * .3), 'YXZ') } else if (this.rig) { this.bob.visible = false; G.position.set(L.x, L.y - .66, L.z); G.rotation.set(0, toF, this.state === 'fly' ? .9 : Math.sin(this.boat.t * 2) * .04, 'YXZ') } else if (this.state === 'water' && this.bobbing) { this.dip = Math.max(0, (this.dip || 0) - dt * (this.bite > 0 ? .1 : 2.6)); const by = -.0 - (this.bite > 0 ? .16 : this.dip * .05) + Math.sin(this.boat.t * 2.2) * .006; const sy = seaY(L.x, L.z); this.bob.visible = true; this.bob.position.set(L.x, by + sy, L.z); this.bob.rotation.set(Math.sin(this.boat.t * 1.7) * .06 + this.dip * .5, 0, Math.cos(this.boat.t * 1.3) * .06); G.position.set(L.x, this.ly + sy, L.z); G.rotation.set(1.2, this.boat.t * .3, 0) } else { this.bob.visible = false; G.position.copy(L); if (this.state === 'water') { G.position.y += seaY(L.x, L.z); const w = this.boat.t; G.rotation.set(T.mode === 'top' ? .06 : -.12, toF + Math.sin(w * 22) * .22 * clamp(this.spd), Math.sin(w * 22 + 1) * .25 * clamp(this.spd), 'YXZ') } else G.rotation.set(-1.3, this.boat.t * .6, 0) }
+    if (this.state !== 'caught') { const e = this.le ||= new V(); e.copy(L); const sy = seaY(L.x, L.z); if (fight) e.y = Math.max(e.y, 0) + sy; else if (this.state === 'water') e.y += sy; { const dn = fight ? this.dp : this.state === 'water' && (this.wt || this.rig) ? -L.y - (this.rig ? .66 : 0) : 0; if (dn > .6) { const h = tip.y - sy; e.set(lerp(tip.x, L.x, h / (h + dn)), sy, lerp(tip.z, L.z, h / (h + dn))) } } if (this.state === 'water' && this.bobbing) e.set(L.x, Math.max(sy - .02, this.bob.position.y + .10), L.z); this.line.set(tip, e, fight ? clamp(.10 - this.T * .3, 0, .1) : this.state === 'water' ? clamp(.55 - this.spin * .25 - (this.bite > 0 ? .5 : 0), .02, .6) : this.state === 'fly' ? .5 : 0, cam, sy) }
   }
 }
 // same glove, with the sleeve stretched so its end stays out of frame
