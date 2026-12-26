@@ -25,6 +25,24 @@ A following fish won't take a lure or bait that just sits there. Give it a twitc
 
 On the ocean, a shark may come for your fish once it tires and starts coming in. Reeling at a steady gold pace is too slow to stay ahead of it: wind hard and ride the red to get the fish to the boat first. Sharks won't come right up to the boat.
 
+## Fin for a Fin
+
+Live, head-to-head matches between two players, anywhere with an internet connection. Tap **Fin for a Fin** on the title screen, start a match and send the link (or the five-character code) to a friend.
+
+- Pick the course, the time of day and the tackle together. Any change asks both players to tap ready again. Every course is open, even ones a player hasn't unlocked.
+- **Weekend tackle** and **Trophy tackle** give both players the same gear. **Your own** uses whatever each has bought.
+- A match lasts 10 minutes. One point each for the first fish, the biggest fish and the most fish. If numbers are level, the heavier total takes the point for most.
+- A fish has to be landed before the clock runs out. You see your rival's boat on the water and the map, and hear about each catch.
+- Matches pay no money and never touch your own saved game.
+
+The two phones talk through a small Cloudflare Worker in `server/`, with one Durable Object per match that keeps the clock and the score. The game reaches it from the public page and from localhost only.
+
+```
+npx wrangler dev -c server/wrangler.jsonc --port 8787 --var LENGTH:9000   # local server with 9 second matches
+node server/test.mjs                                                      # plays whole matches against it
+npx wrangler deploy -c server/wrangler.jsonc                              # publish the server
+```
+
 ## Lake, ocean and Amazon
 
 You start with $10 on the lake. Money comes only from catching fish. At first you can only tag and release, which pays a small reward, and catch jobs pay a bonus. Save up $75 for a **commercial fishing license** at Sully's and every catch gets a Keep and sell button that pays about three times as much, in all three places. Sharks are always tagged and released, for a full research bounty. Speeding in a no-wake zone costs $10 and running aground costs $20.
@@ -67,7 +85,7 @@ To update the public page, build and push the contents of `dist/` to the `gh-pag
 
 `lake.js` terrain and fishing spots · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` palms and reef · `seafish.js`, `newfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
 `boat.js` · `structures.js` docks and shop · `fish.js` schools and appetite · `species.js`, `species_sea.js`, `species_amazon.js` fish, lure, rod and job data ·
-`fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `audio.js` sound
+`fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `duel.js` Fin for a Fin, `net.js` its connection, `kit.js` its tackle, `score.js` its points · `audio.js` sound
 
 ## Credits
 
