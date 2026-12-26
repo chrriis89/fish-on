@@ -1,4 +1,4 @@
-// The tackle for a Fin for a Fin match: one box per course, the same for both players. It is built fresh each time,
+// The tackle for multiplayer matches: one box per course, the same for every player. It is built fresh each time,
 // so nothing a player has earned or saved comes into the match, and nothing in the match goes back to their own game.
 import { TACKLE, WEIGHTS } from './species.js'
 import { PLACE } from './place.js'

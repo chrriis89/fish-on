@@ -1,6 +1,6 @@
-// Match server for Fin for a Fin: one Durable Object per match, holding up to eight players' connections, the clock and the catches.
+// Match server for the multiplayer tournaments: one Durable Object per match, holding up to eight players' connections, the clock and the catches.
 import { DurableObject } from 'cloudflare:workers'
-import { score } from '../src/score.js'
+import { score, GAMES, MINUTES } from '../src/score.js'
 
 // the heaviest each fish grows, so a made-up catch is refused
 const MAX = {"lake":{"bluegill":2,"crappie":3,"largemouth":16,"smallmouth":6,"walleye":10,"trout":8,"pike":23,"catfish":19,"laketrout":31,"sturgeon":135},"ocean":{"snapper":21,"cuda":45,"grouper":75,"mahi":54,"tuna":315,"sail":136,"marlin":825,"blacktip":182,"hammer":825,"white":3990,"tile":48,"sword":655,"sixgill":1838,"gsquid":701},"amazon":{"piranha":5,"peacock":28,"arowana":14,"tambaqui":70,"payara":39,"redtail":110,"eel":50,"arapaima":728,"piraiba":483}}
@@ -29,12 +29,12 @@ export default {
 
 export class Match extends DurableObject {
   constructor(ctx, env) {
-    super(ctx, env); this.length = +env.LENGTH || 600000; this.window = +env.JOIN || JOIN
-    ctx.blockConcurrencyWhile(async () => { this.r = (await ctx.storage.get('room')) || null; const r = this.r; if (r) { r.host ??= 0; for (const p of r.seats) if (p) p.in ??= r.phase !== 'done' } })
+    super(ctx, env); this.short = +env.LENGTH || 0; this.window = +env.JOIN || JOIN
+    ctx.blockConcurrencyWhile(async () => { this.r = (await ctx.storage.get('room')) || null; const r = this.r; if (r) { r.host ??= 0; r.set = { mins: 10, game: 'fin', ...r.set }; for (const p of r.seats) if (p) p.in ??= r.phase !== 'done' } })
   }
   async open(code) {
     if (this.r) return false
-    this.r = { code, phase: 'lobby', round: 0, set: { place: 'lake', tod: 'day' }, host: 0, seats: [], goAt: null, fish: [], result: null, used: Date.now() }
+    this.r = { code, phase: 'lobby', round: 0, set: { game: 'fin', place: 'lake', mins: 10, tod: 'day' }, host: 0, seats: [], goAt: null, fish: [], result: null, used: Date.now() }
     await this.save(); return true
   }
   async save() {
@@ -66,10 +66,10 @@ export class Match extends DurableObject {
   // everyone who set out has reached the water, or the slow ones have had long enough and can catch up
   launch(late) {
     const r = this.r, p = r.seats.filter(p => p && !p.left); if (r.phase !== 'loading' || p.filter(x => x.loaded).length < 2 || (!late && p.some(x => x.here && !x.loaded))) return
-    r.phase = 'play'; r.startAt = Date.now() + COUNTDOWN; r.endAt = r.startAt + this.length
+    r.phase = 'play'; r.startAt = Date.now() + COUNTDOWN; r.endAt = r.startAt + (this.short || r.set.mins * 60000)
   }
   finish(extra) {
-    const r = this.r; r.result = { ...score(r.fish, r.seats.length), names: r.seats.map(p => p && p.name), ...extra }; r.phase = 'done'; r.goAt = null
+    const r = this.r; r.result = { ...score(r.fish, r.seats.length, r.set.game), names: r.seats.map(p => p && p.name), ...extra }; r.phase = 'done'; r.goAt = null
     r.seats.forEach((p, i) => { if (p?.left) r.seats[i] = null; else if (p) p.in = p.loaded = false }); this.rehost()
   }
 
@@ -91,8 +91,8 @@ export class Match extends DurableObject {
       return
     }
     if (m.t === 'set' && s === r.host && this.waiting()) {
-      const q = m.set || {}; if (!Object.hasOwn(MAX, q.place) || !TIMES.includes(q.tod)) return
-      r.set = { place: q.place, tod: q.tod }
+      const { game, place, mins, tod } = { ...r.set, ...m.set }; if (!GAMES.includes(game) || !Object.hasOwn(MAX, place) || !MINUTES.includes(mins) || !TIMES.includes(tod)) return
+      r.set = { game, place, mins, tod }
       return this.commit()
     }
     if (m.t === 'ready' && this.waiting()) { p.in = !!m.on; return this.commit() } // in for the next match
