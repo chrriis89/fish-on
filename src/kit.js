@@ -1,16 +1,16 @@
-// What each angler carries in a Fin for a Fin match. It is built fresh for the match and never written to the player's own game.
-import { TACKLE, RODS, LINES, WEIGHTS } from './species.js'
+// The tackle for a Fin for a Fin match: one box per course, the same for both players. It is built fresh each time,
+// so nothing a player has earned or saved comes into the match, and nothing in the match goes back to their own game.
+import { TACKLE, WEIGHTS } from './species.js'
 import { PLACE } from './place.js'
-export const TACKLES = { weekend: { name: 'Weekend tackle', note: 'Same mid-size gear for both' }, trophy: { name: 'Trophy tackle', note: 'Same top gear for both, big fish on' }, own: { name: 'Your own', note: 'Whatever each of you has bought' } }
-const WEEKEND = {
-  lake: { rod: 'r2', ln: 'l1', lines: ['l1', 'l2'], lure: 'worm', lures: ['spinner', 'plastic', 'jig', 'crank', 'popper'], bait: ['worm', 'minnow', 'cutbait'] },
-  ocean: { rod: 'o2', ln: 'l2', lines: ['l2', 'l3'], lure: 'shrimp', lures: ['feather', 'vjig', 'gtpop'], bait: ['shrimp', 'mullet', 'squid'] },
-  amazon: { rod: 'a2', ln: 'l2', lines: ['l2', 'l3'], lure: 'meat', lures: ['prop', 'spoonr', 'jerk', 'bucktail'], bait: ['meat', 'fruit', 'tetra'] },
+// The rod suits the course: bass, pike and catfish on the lake; tuna, marlin and hammerheads on the ocean; arapaima on the Amazon.
+const BOX = {
+  lake: { rod: 'r3', ln: 'l1', lines: ['l1', 'l2'], lure: 'worm' },
+  ocean: { rod: 'o3', ln: 'l3', lines: ['l2', 'l3', 'l4'], lure: 'mullet' },
+  amazon: { rod: 'a3', ln: 'l2', lines: ['l2', 'l3', 'l4'], lure: 'tetra' },
 }
-const ids = a => a.map(t => t.id), stock = a => Object.fromEntries(a.map(id => [id, 60]))
-export function matchSave(mine, tackle) {
-  const s = { ...mine, cash: 0, lic: 0, rig: null, well: [], book: {}, job: 0, jobN: 0 }, W = WEEKEND[PLACE]
-  if (tackle === 'weekend') Object.assign(s, { rods: [W.rod], rod: W.rod, ln: W.ln, lines: W.lines, lure: W.lure, lures: W.lures, bait: stock(W.bait), wts: ids(WEIGHTS), wt: null, up: [] })
-  if (tackle === 'trophy') Object.assign(s, { rods: ids(RODS), rod: RODS[RODS.length - 1].id, ln: PLACE === 'lake' ? 'l2' : 'l4', lines: ids(LINES), lure: { lake: 'minnow', ocean: 'mullet', amazon: 'tetra' }[PLACE], lures: ids(TACKLE.filter(t => !t.live)), bait: stock(ids(TACKLE.filter(t => t.live))), wts: ids(WEIGHTS), wt: null, up: ['engine'] })
-  return s
+const buyable = TACKLE.filter(t => !t.tank)
+export const matchSave = ({ mute, q, finder, seen, paint }) => { // only settings, tips already seen and boat colour come along
+  const B = BOX[PLACE]
+  return { mute, q, finder, seen: { ...seen }, paint, up: [], cash: 0, lic: 0, rig: null, well: [], book: {}, job: 0, jobN: 0, sharkSeen: 1, pace: 1,
+    rods: [B.rod], rod: B.rod, ln: B.ln, lines: B.lines, lure: B.lure, lures: buyable.filter(t => !t.live).map(t => t.id), bait: Object.fromEntries(buyable.filter(t => t.live).map(t => [t.id, 60])), wts: WEIGHTS.map(w => w.id), wt: null }
 }

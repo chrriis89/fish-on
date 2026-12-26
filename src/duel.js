@@ -6,7 +6,6 @@ import { MATCH, PLACES, setMatch, clearMatch } from './place.js'
 import { PRESETS } from './env.js'
 import { swell } from './sea.js'
 import { score } from './score.js'
-import { TACKLES } from './kit.js'
 import { Net, newMatch, HOME, ONLINE } from './net.js'
 import { clamp, damp, smooth, wrapPi } from './util.js'
 import { sfx, haptic, mute, engine } from './audio.js'
@@ -61,13 +60,14 @@ export class Duel {
   }
   lobby() {
     this.screen = 'lobby'; const r = this.room; if (!r) return; const me = r.seats[this.you], ri = r.seats[1 - this.you], top = this.box?.querySelector('.scroll')?.scrollTop || 0, link = `${HOME}?fin=${r.code}`
-    const seat = (p, you) => el('div', 'seat' + (p?.ready ? ' ok' : ''), el('b', '', p ? p.name + (you ? ' (you)' : '') : 'Waiting for a rival'), el('span', '', !p ? 'Send them the link' : !p.on ? 'Lost connection' : p.ready ? 'Ready' : you ? 'Not ready yet' : 'Looking over the rules'))
-    const pick = (label, key, opts) => el('div', 'pick', el('b', '', label), el('div', 'opts', ...Object.entries(opts).map(([k, [a, b]]) => { const x = btn(r.set[key] === k ? 'act' : '', a, () => { if (this.room.set[key] !== k) this.net?.say({ t: 'set', set: { ...this.room.set, [key]: k } }) }); x.append(el('span', '', b)); return x })))
+    const seat = (p, you) => el('div', 'seat' + (p?.ready ? ' ok' : ''), el('b', '', p ? p.name + (you ? ' (you)' : '') : 'Waiting for a rival'), el('span', '', !p ? 'Send them the link' : !p.on ? 'Lost connection' : p.ready ? 'Ready' : 'Not ready yet'))
+    const host = r.host === this.you, sets = (key, k) => this.room.set[key] !== k && this.net?.say({ t: 'set', set: { ...this.room.set, [key]: k } })
+    const pick = (label, key, opts) => el('div', 'pick', el('b', '', label), el('div', 'opts', ...Object.entries(opts).filter(([k]) => host || r.set[key] === k).map(([k, [a, b]]) => { const x = host ? btn(r.set[key] === k ? 'act' : '', a, () => sets(key, k)) : el('div', 'act', a); x.append(el('span', '', b)); return x })))
     const share = btn('pay' + (ri ? ' alt' : ''), 'Send invite link', async b => { const text = `I challenge you to Fin for a Fin, 10 minutes of head-to-head fishing. Code ${r.code}`; try { if (navigator.share) { await navigator.share({ title: 'Fin for a Fin', text, url: link }); return } await navigator.clipboard.writeText(link); b.textContent = 'Link copied' } catch (e) { if (e?.name !== 'AbortError') b.replaceWith(el('p', 'url', link)) } })
     const go = btn('pay go', me?.ready ? 'Ready! Tap to change your mind' : !ri ? 'Waiting for your rival' : "I'm ready", () => this.net?.say({ t: 'ready', on: !me?.ready })); go.disabled = !ri || !this.net?.up
     const s = this.panel(el('div', 'top', el('div', 'codebox', el('span', '', 'Match code'), el('b', '', r.code)), share), el('div', 'seats', seat(me, true), seat(ri)),
-      pick('Course', 'place', Object.fromEntries(Object.entries(PLACES).map(([k, p]) => [k, [p.name, p.fish]]))), pick('Time of day', 'tod', Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, [p.label, p.clock]]))), pick('Tackle', 'gear', Object.fromEntries(Object.entries(TACKLES).map(([k, t]) => [k, [t.name, t.note]]))),
-      el('p', 'note', this.net?.up ? 'Either of you can change the rules. The match starts when you are both ready, and lasts 10 minutes.' : 'Connection lost. Reconnecting...')); this.box.append(go); s.scrollTop = top
+      pick('Course', 'place', Object.fromEntries(Object.entries(PLACES).map(([k, p]) => [k, [p.name, p.fish]]))), pick('Time of day', 'tod', Object.fromEntries(Object.entries(PRESETS).map(([k, p]) => [k, [p.label, p.clock]]))), el('p', 'same', 'Same tackle for both of you, matched to the course.'),
+      el('p', 'note', this.net?.up ? (host ? 'You are hosting, so you pick the course and time. ' : `${ri?.name || 'The host'} is hosting and picks the course and time. `) + 'The match starts when you are both ready, and lasts 10 minutes.' : 'Connection lost. Reconnecting...')); this.box.append(go); s.scrollTop = top
   }
 
   // ---- the match itself

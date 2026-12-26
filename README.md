@@ -29,8 +29,8 @@ On the ocean, a shark may come for your fish once it tires and starts coming in.
 
 Live, head-to-head matches between two players, anywhere with an internet connection. Tap **Fin for a Fin** on the title screen, start a match and send the link (or the five-character code) to a friend.
 
-- Pick the course, the time of day and the tackle together. Any change asks both players to tap ready again. Every course is open, even ones a player hasn't unlocked.
-- **Weekend tackle** and **Trophy tackle** give both players the same gear. **Your own** uses whatever each has bought.
+- Whoever starts the match and sends the invite is the host, and picks the course and the time of day. The guest sees the choices live. A change asks both players to tap ready again. Every course is open, even ones a player hasn't unlocked.
+- Both players get the same tackle, matched to the course (`src/kit.js`). Nothing earned or saved in a player's own game comes along except boat colour and settings.
 - A match lasts 10 minutes. One point each for the first fish, the biggest fish and the most fish. If numbers are level, the heavier total takes the point for most.
 - A fish has to be landed before the clock runs out. You see your rival's boat on the water and the map, and hear about each catch.
 - Matches pay no money and never touch your own saved game.
