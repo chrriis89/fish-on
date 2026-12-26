@@ -1,0 +1,9 @@
+{
+  // Match server for Fin for a Fin. Deploy: npx wrangler deploy -c server/wrangler.jsonc
+  "name": "fish-on-match",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "durable_objects": { "bindings": [{ "name": "MATCH", "class_name": "Match" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Match"] }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "5101", "simple": { "limit": 60, "period": 60 } }]
+}

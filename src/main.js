@@ -21,7 +21,9 @@ import { lureModel } from './lures.js'
 import { engine, dragSound, sfx, mute, suspend, initAudio } from './audio.js'
 import { height, depth } from './lake.js'
 import { Duty } from './patrol.js'
-import { SEA, AMZ, PLACE, PLACES, readSave, writeSave } from './place.js'
+import { SEA, AMZ, PLACE, PLACES, MATCH, readSave, writeSave } from './place.js'
+import { Duel } from './duel.js'
+import { matchSave } from './kit.js'
 import { seaY } from './sea.js'
 import { OCEAN_AT } from './species.js'
 
@@ -46,7 +48,9 @@ if ((save.at || 'lake') !== PLACE) { const other = save.gear?.[PLACE] || clone(K
 // the loaner rods away from the lake come strung with 40 lb line
 if (PLACE !== 'lake' && !save.lines.includes('l2')) save.lines.push('l2')
 if (!LN[save.ln]) save.ln = 'l1'
-const persist = () => writeSave(save)
+// a match is played with its own tackle, and nothing in it touches the saved game
+if (MATCH) save = matchSave(save, MATCH.set.gear)
+const persist = () => { if (!MATCH) writeSave(save) }
 // earlier versions held fish until they were sold at the shop; pay those out
 const owed = (save.well || []).reduce((a, f) => a + f.pay, 0), owedN = (save.well || []).length; if (owedN) { save.cash += owed; save.well = []; persist() }
 
@@ -61,7 +65,7 @@ async function start() {
   const env = new Env(r, scene), world = new World(scene); await stage(SEA ? 'Filling the ocean' : AMZ ? 'Filling the river' : 'Filling the lake', 20); const rip = new Ripples(r), water = new Water(r, rip), pipe = new Pipeline(r); over.add(water.mesh); water.onMirror = on => world.mirror(on)
   over.add(new THREE.HemisphereLight(0xffffff, 0x99aabb, 1.2)); const oSun = new THREE.DirectionalLight(0xffffff, 1); over.add(oSun)
   await stage('Launching the boat', 26)
-  const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); const moor = () => { boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12; boat.v = boat.vh = boat.thr = boat.steer = 0; boat.hit = null }; moor()
+  const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); const moor = () => { boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12; boat.v = boat.vh = boat.thr = boat.steer = 0; boat.hit = null }; moor(); if (MATCH?.seat) { boat.pos.x = 5.2; boat.h = Math.PI / 2 + .12 }
   await stage('Stocking the fish', 32)
   const school = new School(scene), fx = new FX(over, rip), line = new Line(over)
   const on = {}, G = { scene, over, cam, boat, school, fx, line, save, world, env, canvas, persist, on }
@@ -69,7 +73,8 @@ async function start() {
   const fishing = new Fishing(G); G.fishing = fishing; const hud = new UI(root, G); hud.h.hidden = true; hud.mode = 'title'
   const tx = new THREE.CanvasTexture(hud.sonar); tx.colorSpace = THREE.SRGBColorSpace; tx.generateMipmaps = false; tx.minFilter = THREE.LinearFilter; hud.tex = tx; hud.scr = 1; boat.setScreen(tx)
   boat.rocks = (x, z) => world.rocks(x, z); const duty = new Duty({ scene, overScene: over, boat, cam, fx, save, persist }, people); hud.duty = duty
-  let tod = SEA || AMZ ? 'day' : 'dusk'; const setTime = async k => { tod = k; await env.set(k); over.environment = scene.environment; over.environmentIntensity = .9; oSun.position.copy(U.uSun.value).multiplyScalar(50); oSun.color.copy(U.uSunCol.value); pipe.comp.m.material.uniforms.uExp.value = PRESETS[k].exposure }
+  let tod = MATCH ? MATCH.set.tod : SEA || AMZ ? 'day' : 'dusk'; const duel = new Duel(root, { scene, over3: over, people, boat, cam, fx, save, hud, fishing, duty, dev }); if (MATCH) hud.duel = duel
+  const setTime = async k => { tod = k; await env.set(k); over.environment = scene.environment; over.environmentIntensity = .9; oSun.position.copy(U.uSun.value).multiplyScalar(50); oSun.color.copy(U.uSunCol.value); pipe.comp.m.material.uniforms.uExp.value = PRESETS[k].exposure }
   // ---- picture quality adapts to the device
   let scale = 1, qual = save.q ?? 1, W = 0, Hh = 0; const caps = () => [1.15, 1.7, 2.25][qual]
   function resize() { const w = innerWidth, h = innerHeight; const dpr = Math.min(devicePixelRatio || 1, caps()) * scale; const maxPx = [1.0e6, 1.75e6, 3.2e6][qual]; const k = Math.min(1, Math.sqrt(maxPx / (w * h * dpr * dpr))); r.setPixelRatio(1); r.setSize(Math.round(w * dpr * k), Math.round(h * dpr * k), false); W = w; Hh = h; const pw = canvas.width, ph = canvas.height; pipe.setSize(pw, ph); water.setSize(pw, ph, [.35, .5, .6][qual]); cam.aspect = w / h; fov() }
@@ -83,8 +88,8 @@ async function start() {
   // ---- modes
   const chase = { yaw: boat.h, pitch: .235, off: 0, t: 9 }; const C = new THREE.Vector3(), L = new THREE.Vector3(); let shopT = 0
   on.look = (dx, dy) => { if (hud.mode === 'fish') fishing.look(dx, dy); else if (hud.mode === 'drive') { chase.off -= dx * .006; chase.pitch = clamp(chase.pitch + dy * .004, .03, .75); chase.t = 0 } }
-  on.reset = () => { save = clone(fresh); persist(); location.reload() }; on.travel = to => { hud.letGo(); save.place = to; save.go = 1; persist(); root.append(fade); fade.style.opacity = 1; setTimeout(() => location.reload(), 450) }; on.fish = () => { if (duty.st === 'chase') { hud.toast('The warden wants a word first.'); return } if (hud.mode !== 'drive') return; if (depth(boat.pos.x, boat.pos.z) < .6) { hud.toast('Too shallow to fish here. Move somewhere deeper.'); return } hud.mode = 'fish'; boat.v *= .3; fishing.enter(); hud.refresh() }
-  on.drive = () => { fishing.exit(); hud.mode = 'drive'; chase.yaw = boat.h; chase.off = 0; hud.refresh(); hud.coach('drive') }
+  on.reset = () => { if (MATCH) return; save = clone(fresh); persist(); location.reload() }; on.travel = to => { if (MATCH) return; hud.letGo(); save.place = to; save.go = 1; persist(); root.append(fade); fade.style.opacity = 1; setTimeout(() => location.reload(), 450) }; on.fish = () => { if (MATCH && !duel.live) return; if (duty.st === 'chase') { hud.toast('The warden wants a word first.'); return } if (hud.mode !== 'drive') return; if (depth(boat.pos.x, boat.pos.z) < .6) { hud.toast('Too shallow to fish here. Move somewhere deeper.'); return } hud.mode = 'fish'; boat.v *= .3; fishing.enter(); hud.refresh() }
+  on.drive = () => { if (MATCH && !duel.live) return; fishing.exit(); hud.mode = 'drive'; chase.yaw = boat.h; chase.off = 0; hud.refresh(); hud.coach('drive') }
   // live bait goes in the tank on the back deck, and we go and watch
   const tank = new Tank({ boat, fx, save, cam }); on.tank = async (n, from) => {
     const add = Math.min(n, tank.room), back = n - add, id = TANKBAIT; if (!add) { hud.toast('Your bait tank is full, so they went back.'); return } if (!tank.body) { hud.busy = true; hud.refresh(); await Promise.race([tank.load(), new Promise(r => setTimeout(r, 4000))]); hud.busy = false }
@@ -92,18 +97,19 @@ async function start() {
     save.bait[id] = (save.bait[id] || 0) + add; persist(); hud.refresh(); if (hud.mode !== 'tank') hud.toast(`${add} more in the bait tank.`)
   }; setTimeout(() => tank.id && tank.load(), 6000)
   on.time = async k => { root.append(fade); fade.style.opacity = 1; await new Promise(r => setTimeout(r, 450)); await setTime(k); fade.style.opacity = 0; setTimeout(() => fade.remove(), 600) }
-  on.shop = () => { hud.mode = 'shop'; shopT = 0; engine(0, 0); hud.refresh(); hud.openShop(); hud.onClose = () => { hud.mode = 'drive'; hud.refresh() } }
+  on.shop = () => { if (MATCH) return; hud.mode = 'shop'; shopT = 0; engine(0, 0); hud.refresh(); hud.openShop(); hud.onClose = () => { hud.mode = 'drive'; hud.refresh() } }
   // straight to the bait shop from the map: tie up at Sully's dock and walk in
   let heading = false; on.toShop = async () => {
-    if (heading) return; heading = true; hud.closeSheet(); hud.busy = true; hud.refresh(); root.append(fade); void fade.offsetWidth; fade.style.opacity = 1; await new Promise(r => setTimeout(r, 480))
+    if (heading || MATCH) return; heading = true; hud.closeSheet(); hud.busy = true; hud.refresh(); root.append(fade); void fade.offsetWidth; fade.style.opacity = 1; await new Promise(r => setTimeout(r, 480))
     if (hud.mode === 'fish') fishing.exit(); moor(); chase.yaw = boat.h; chase.off = 0; hud.way = null; hud.busy = false; on.shop(); cut.m = 'shop'; cut.t = 1; fade.style.opacity = 0; setTimeout(() => fade.remove(), 600); heading = false
   }
   const fade = document.createElement('div'); fade.style.cssText = 'position:absolute;inset:0;background:#081c22;opacity:0;transition:opacity .45s'
   // ---- title
   const ORDER = Object.keys(PLACES), openTo = { lake: 1, ocean: SEA || save.sea, amazon: AMZ || save.river }, opens = { ocean: `opens at $${OCEAN_AT}`, amazon: `$${AMAZON_AT} on the ocean` }
-  const title = document.createElement('div'); title.id = 'title'; title.innerHTML = `<div class="logo">Fish On!</div><div class="bot"><div class="times">${Object.entries(PRESETS).map(([k, p]) => `<button data-k="${k}" class="${k === tod ? 'act' : ''}">${p.label}<span>${p.clock}</span></button>`).join('')}</div><div class="water">${ORDER.map(k => `<button class="${k === PLACE ? 'act' : ''}" ${openTo[k] ? '' : 'disabled'}>${PLACES[k].name}<span>${k === PLACE ? 'you are here' : openTo[k] ? PLACES[k].fish : opens[k]}</span></button>`).join('')}</div><button id="play">Go fishing</button></div>`
+  const title = document.createElement('div'); title.id = 'title'; title.innerHTML = `<div class="logo">Fish On!</div><div class="bot"><div class="times">${Object.entries(PRESETS).map(([k, p]) => `<button data-k="${k}" class="${k === tod ? 'act' : ''}">${p.label}<span>${p.clock}</span></button>`).join('')}</div><div class="water">${ORDER.map(k => `<button class="${k === PLACE ? 'act' : ''}" ${openTo[k] ? '' : 'disabled'}>${PLACES[k].name}<span>${k === PLACE ? 'you are here' : openTo[k] ? PLACES[k].fish : opens[k]}</span></button>`).join('')}</div><div class="go2"><button id="fin">Fin for a Fin<span>challenge a friend, live</span></button><button id="play">Go fishing</button></div></div>`
   root.insertBefore(title, loadEl); title.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { initAudio(); title.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('act', x === b)); await on.time(b.dataset.k); root.append(title) })
   title.querySelectorAll('.water button').forEach((b, i) => { const to = ORDER[i]; b.onclick = () => { if (to !== PLACE) { on.travel(to); save.go = 0; persist() } } })
+  title.querySelector('#fin').onclick = () => { initAudio(); duel.open() }
   title.querySelector('#play').onclick = () => { initAudio(); title.style.opacity = 0; title.style.pointerEvents = 'none'; setTimeout(() => title.remove(), 700); hud.h.hidden = false; hud.mode = 'drive'; chase.yaw = boat.h; hud.refresh(); setTimeout(() => hud.coach('drive'), 1200); if (owedN) setTimeout(() => { hud.earned(owed); hud.toast(`Sully paid you $${owed} for the ${owedN} fish in your livewell. From now on you get paid as soon as you catch one.`, 7000) }, 900); const j = JOBS[save.job]; if (j) setTimeout(() => { if (hud.mode === 'drive' && !hud.sheet) hud.toast(`Sully's job board: ${j.t}. Pays $${j.pay}.`, 6000) }, 7600) }
 
   // glide between camera setups instead of cutting
@@ -132,7 +138,7 @@ async function start() {
     if (hud.mode === 'fish') fishing.update(paused ? 0 : dt, inp, tod); camera(dt); cam.updateMatrixWorld(true)
     if (hud.mode === 'drive' && boat.v < .8 && clock > 12 && spotNear()) hud.coach('anchor')
     if (!paused) { school.update(dt, cam, boat, fishing.lure, tod); life.update(dt, cam, boat, school, hud.mode); fx.update(dt); const fc = hud.mode === 'fish' ? L.copy(boat.pos).addScaledVector(cam.getWorldDirection(C), 16) : boat.pos; rip.update(dt, fc) }
-    place.update(clock); if (SEA && !paused) edge(dt); env.update(paused ? 0 : dt, hud.mode === 'title' || hud.mode === 'shop' ? L.set(cam.position.x, 0, cam.position.z) : boat.pos); world.update(dt, cam)
+    duel.update(dt); place.update(clock); if (SEA && !paused) edge(dt); env.update(paused ? 0 : dt, hud.mode === 'title' || hud.mode === 'shop' ? L.set(cam.position.x, 0, cam.position.z) : boat.pos); world.update(dt, cam)
   }
   // open sea has no shore to stop you, so the boat eases to a halt at the edge of the chart
   let warned = 0; const edge = dt => { warned -= dt; const p = boat.pos, ox = Math.max(0, Math.abs(p.x) - 430) * Math.sign(p.x), oz = Math.min(0, p.z + 495); if (!ox && !oz) return; p.x -= ox * Math.min(1, dt * 1.5); p.z -= oz * Math.min(1, dt * 1.5); boat.v *= Math.exp(-dt * .9); if (warned <= 0) { warned = 9; hud.toast('That is the edge of the chart. Turn back toward the gold rings.') } }
@@ -146,9 +152,10 @@ async function start() {
     if (!window.noDraw) draw() }
   document.addEventListener('visibilitychange', () => { const h = document.hidden; suspend(h); if (!dev || dev2) { cancelAnimationFrame(raf); if (!h) { last = performance.now(); raf = requestAnimationFrame(loop) } } })
   tick(.016); r.compile(scene, cam); r.compile(over, cam); draw(); bar.style.width = '100%'; loadEl.style.opacity = 0; loadEl.style.pointerEvents = 'none'; setTimeout(() => loadEl.remove(), dev ? 0 : 900)
-  if (save.go) { save.go = 0; persist(); title.querySelector('#play').onclick() }
+  if (MATCH) { title.remove(); chase.yaw = boat.h; hud.mode = 'drive'; duel.begin() } else if (duel.invited()) duel.open()
+  if (save.go && !MATCH) { save.go = 0; persist(); title.querySelector('#play').onclick() }
   if (dev) window.HT = height
-  if (dev) window.G = { ...G, duty, tank, sfx, engine, dragSound, lc, life, ui: hud, fishing, tick, draw, setTime, r, THREE, chase, U, pipe, water, rip, place, fishMesh, title, on, step: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt) }, view: (x, y, z, a, b, c) => { cam.position.set(x, y, z); cam.lookAt(a, b, c); cam.updateMatrixWorld(true); world.update(1, cam, true); draw() } }; if (!dev || dev2) raf = requestAnimationFrame(loop)
+  if (dev) window.G = { ...G, duel, duty, tank, sfx, engine, dragSound, lc, life, ui: hud, fishing, tick, draw, setTime, r, THREE, chase, U, pipe, water, rip, place, fishMesh, title, on, step: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) tick(dt) }, view: (x, y, z, a, b, c) => { cam.position.set(x, y, z); cam.lookAt(a, b, c); cam.updateMatrixWorld(true); world.update(1, cam, true); draw() } }; if (!dev || dev2) raf = requestAnimationFrame(loop)
   window.ready = true
 }
 start().catch(e => { console.error(e); fail(/webgl/i.test(e?.message) ? 'This device could not start the 3D graphics. Update iOS, Safari or Chrome, then try again.' : /fetch|load|network|json/i.test(e?.message || e?.type) ? 'The download was interrupted. Check your connection, then reload.' : 'The game could not start. Reload to try again.') })
