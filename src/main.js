@@ -65,7 +65,7 @@ async function start() {
   const env = new Env(r, scene), world = new World(scene); await stage(SEA ? 'Filling the ocean' : AMZ ? 'Filling the river' : 'Filling the lake', 20); const rip = new Ripples(r), water = new Water(r, rip), pipe = new Pipeline(r); over.add(water.mesh); water.onMirror = on => world.mirror(on)
   over.add(new THREE.HemisphereLight(0xffffff, 0x99aabb, 1.2)); const oSun = new THREE.DirectionalLight(0xffffff, 1); over.add(oSun)
   await stage('Launching the boat', 26)
-  const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); const moor = () => { boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12; boat.v = boat.vh = boat.thr = boat.steer = 0; boat.hit = null }; moor(); if (MATCH?.seat) { boat.pos.x = 5.2; boat.h = Math.PI / 2 + .12 }
+  const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); const moor = () => { boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12; boat.v = boat.vh = boat.thr = boat.steer = 0; boat.hit = null }; moor(); if (MATCH?.seat) { const s = MATCH.seat % 2 ? 1 : -1; boat.pos.set(5.2 * s, 0, 221.2 - 5 * (MATCH.seat >> 1)); boat.h = s * (Math.PI / 2 + .12) } // side by side off the end of the dock
   await stage('Stocking the fish', 32)
   const school = new School(scene), fx = new FX(over, rip), line = new Line(over)
   const on = {}, G = { scene, over, cam, boat, school, fx, line, save, world, env, canvas, persist, on }
