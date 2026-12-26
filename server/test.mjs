@@ -15,8 +15,8 @@ const code = async () => (await (await fetch(B + '/new', { method: 'POST', heade
 const nope = new P('ZZZZZ', 'Lost'); await nope.until(p => p.no); assert.equal(nope.no, 'missing')
 const c = await code(), a = new P(c, 'Ann'); await a.until(p => p.r); const b = new P(c, 'Bo<b>'); await a.until(p => p.r.seats[1]); assert.equal(a.r.seats[1].name, 'Bob')
 const x = new P(c, 'Third'); await x.until(p => p.no); assert.equal(x.no, 'full')
-a.say({ t: 'ready', on: true }); await b.until(p => p.r.seats[0].ready); b.say({ t: 'set', set: { place: 'ocean', tod: 'dusk', gear: 'trophy' } }); await a.until(p => p.r.set.place === 'ocean'); assert.equal(a.r.seats[0].ready, false, 'a change of rules asks both again')
-a.say({ t: 'set', set: { place: 'constructor', tod: 'dusk', gear: 'trophy' } }); a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await a.until(p => p.r.phase === 'loading'); assert.equal(a.r.set.place, 'ocean')
+a.say({ t: 'ready', on: true }); await b.until(p => p.r.seats[0].ready); b.say({ t: 'set', set: { place: 'amazon', tod: 'dawn' } }); await wait(200); assert.equal(a.r.set.place, 'lake', 'only the host sets the rules'); assert.equal(a.r.seats[0].ready, true); a.say({ t: 'set', set: { place: 'ocean', tod: 'dusk' } }); await a.until(p => p.r.set.place === 'ocean'); assert.equal(a.r.seats[0].ready, false, 'a change of rules asks both again')
+a.say({ t: 'set', set: { place: 'constructor', tod: 'dusk' } }); a.say({ t: 'ready', on: true }); b.say({ t: 'ready', on: true }); await a.until(p => p.r.phase === 'loading'); assert.equal(a.r.set.place, 'ocean')
 a.say({ t: 'loaded', round: 1 }); b.say({ t: 'loaded', round: 1 }); await a.until(p => p.r.phase === 'play')
 const fish = (p, id, sp, lb, at) => p.say({ t: 'fish', round: 1, id, sp, lb, len: 20, at })
 fish(a, 'early', 'snapper', 5); await wait(a.r.startAt - Date.now() + 100)
@@ -26,4 +26,5 @@ b.w.close(); await a.until(p => !p.r.seats[1].on); const b2 = new P(c, 'Bob', b.
 await a.until(p => p.r.phase === 'done'); assert.deepEqual(a.r.result.pts, [2, 1]); assert.equal(a.r.result.win, 0); fish(a, 'late', 'mahi', 12); await wait(200); assert.equal(a.r.fish.length, 3)
 // rematch, then walking out hands it to the other player
 a.say({ t: 'ready', on: true }); b2.say({ t: 'ready', on: true }); await a.until(p => p.r.phase === 'loading' && p.r.round === 2); assert.equal(a.r.fish.length, 0); a.say({ t: 'loaded', round: 2 }); b2.say({ t: 'loaded', round: 2 }); await a.until(p => p.r.phase === 'play'); a.say({ t: 'leave' }); await b2.until(p => p.r.phase === 'done'); assert.equal(b2.r.result.win, 1); assert.equal(b2.r.result.left, 0)
+b2.say({ t: 'leave' }); await wait(200); a.say({ t: 'set', set: { place: 'amazon', tod: 'dawn' } }); await a.until(p => p.r.set.place === 'amazon' && p.r.host === 0)
 console.log('match server: all good'); process.exit(0)

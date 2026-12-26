@@ -49,7 +49,7 @@ if ((save.at || 'lake') !== PLACE) { const other = save.gear?.[PLACE] || clone(K
 if (PLACE !== 'lake' && !save.lines.includes('l2')) save.lines.push('l2')
 if (!LN[save.ln]) save.ln = 'l1'
 // a match is played with its own tackle, and nothing in it touches the saved game
-if (MATCH) save = matchSave(save, MATCH.set.gear)
+if (MATCH) save = matchSave(save)
 const persist = () => { if (!MATCH) writeSave(save) }
 // earlier versions held fish until they were sold at the shop; pay those out
 const owed = (save.well || []).reduce((a, f) => a + f.pay, 0), owedN = (save.well || []).length; if (owedN) { save.cash += owed; save.well = []; persist() }

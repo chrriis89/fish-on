@@ -4,7 +4,7 @@ import { score } from '../src/score.js'
 
 // the heaviest each fish grows, so a made-up catch is refused
 const MAX = {"lake":{"bluegill":2,"crappie":3,"largemouth":16,"smallmouth":6,"walleye":10,"trout":8,"pike":23,"catfish":19,"laketrout":31,"sturgeon":135},"ocean":{"snapper":21,"cuda":45,"grouper":75,"mahi":54,"tuna":315,"sail":136,"marlin":825,"blacktip":182,"hammer":825,"white":3990,"tile":48,"sword":655,"sixgill":1838,"gsquid":701},"amazon":{"piranha":5,"peacock":28,"arowana":14,"tambaqui":70,"payara":39,"redtail":110,"eel":50,"arapaima":728,"piraiba":483}}
-const TIMES = ['dawn', 'day', 'dusk'], GEAR = ['weekend', 'trophy', 'own'], ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
+const TIMES = ['dawn', 'day', 'dusk'], ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const COUNTDOWN = 6000, GRACE = 2500, LOADING = 120000, KEEP = 24 * 3600e3
 const HOME = 'https://chrriis89.github.io'
 const okOrigin = o => o === HOME || /^http:\/\/localhost(:\d+)?$/.test(o || '')
@@ -30,11 +30,11 @@ export default {
 export class Match extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env); this.length = +env.LENGTH || 600000
-    ctx.blockConcurrencyWhile(async () => { this.r = (await ctx.storage.get('room')) || null })
+    ctx.blockConcurrencyWhile(async () => { this.r = (await ctx.storage.get('room')) || null; if (this.r) this.r.host ??= 0 })
   }
   async open(code) {
     if (this.r) return false
-    this.r = { code, phase: 'lobby', round: 0, set: { place: 'lake', tod: 'day', gear: 'weekend' }, seats: [null, null], fish: [], result: null, used: Date.now() }
+    this.r = { code, phase: 'lobby', round: 0, set: { place: 'lake', tod: 'day' }, host: 0, seats: [null, null], fish: [], result: null, used: Date.now() }
     await this.save(); return true
   }
   async save() {
@@ -45,7 +45,7 @@ export class Match extends DurableObject {
   send(w, m) { try { w.send(JSON.stringify(m)) } catch { /* already closed */ } }
   view(s) {
     const r = this.r, on = [0, 1].map(i => this.socks(i).length > 0)
-    return { t: 'room', now: Date.now(), you: s, room: { code: r.code, phase: r.phase, round: r.round, set: r.set, startAt: r.startAt, endAt: r.endAt, fish: r.fish, result: r.result, seats: r.seats.map((p, i) => p && { name: p.name, ready: p.ready, loaded: p.loaded, on: on[i] }) } }
+    return { t: 'room', now: Date.now(), you: s, room: { code: r.code, phase: r.phase, round: r.round, set: r.set, host: r.host, startAt: r.startAt, endAt: r.endAt, fish: r.fish, result: r.result, seats: r.seats.map((p, i) => p && { name: p.name, ready: p.ready, loaded: p.loaded, on: on[i] }) } }
   }
   tell() { for (const w of this.socks()) this.send(w, this.view(w.deserializeAttachment().s)) }
   async commit() { this.r.used = Date.now(); await this.save(); this.tell() }
@@ -67,9 +67,9 @@ export class Match extends DurableObject {
       if (r.phase === 'play' && Array.isArray(m.p) && m.p.length === 5 && m.p.every(Number.isFinite)) for (const o of this.socks(1 - s)) this.send(o, { t: 'pos', p: m.p })
       return
     }
-    if (m.t === 'set' && (r.phase === 'lobby' || r.phase === 'done')) {
-      const q = m.set || {}; if (!Object.hasOwn(MAX, q.place) || !TIMES.includes(q.tod) || !GEAR.includes(q.gear)) return
-      r.set = { place: q.place, tod: q.tod, gear: q.gear }; for (const x of r.seats) if (x) x.ready = false // both agree to what they are about to play
+    if (m.t === 'set' && s === r.host && (r.phase === 'lobby' || r.phase === 'done')) {
+      const q = m.set || {}; if (!Object.hasOwn(MAX, q.place) || !TIMES.includes(q.tod)) return
+      r.set = { place: q.place, tod: q.tod }; for (const x of r.seats) if (x) x.ready = false // both agree to what they are about to play
       return this.commit()
     }
     if (m.t === 'ready' && (r.phase === 'lobby' || r.phase === 'done')) {
@@ -89,7 +89,7 @@ export class Match extends DurableObject {
       return this.commit()
     }
     if (m.t === 'leave') {
-      if (r.phase === 'play' || r.phase === 'loading') { r.phase = 'done'; r.result = { ...score(r.fish), win: 1 - s, left: s } } else if (r.seats.filter(Boolean).length > 1) { r.seats[s] = null; r.phase = 'lobby'; r.result = null; r.fish = [] } 
+      if (r.phase === 'play' || r.phase === 'loading') { r.phase = 'done'; r.result = { ...score(r.fish), win: 1 - s, left: s } } else if (r.seats.filter(Boolean).length > 1) { r.seats[s] = null; r.host = 1 - s; r.phase = 'lobby'; r.result = null; r.fish = [] } // whoever stays hosts the next one
       for (const x of r.seats) if (x) x.ready = false
       await this.commit(); return
     }
