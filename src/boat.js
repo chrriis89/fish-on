@@ -9,8 +9,8 @@ import { TANKBAIT } from './species.js'
 const Z0 = -2.9, Z1 = 3.3, LEN = Z1 - Z0
 const hw = t => 1.15 * (1 - Math.pow(clamp((t - .46) / .54), 2.5) * .90), sheer = t => .54 + .13 * t * t, keel = t => -.30 + .70 * Math.pow(clamp((t - .52) / .48), 2.3)
 export const PAINTS = { ember: ['#7d1510', '#d9471b', '#f4e9d8'], lagoon: ['#063d4a', '#17a2a0', '#f2efe2'], midnight: ['#0a1230', '#3a57c4', '#dfe6f2'], forest: ['#12301c', '#7fae3a', '#f0ead2'] }
-function hullTex(p) {
-  return canvasTex(2048, 512, (g, w, H) => { const h = H / 2; for (const port of [0, 1]) { g.save(); g.translate(0, port * h); g.beginPath(); g.rect(0, 0, w, h); g.clip()
+export function hullTex(p, k = 1) {
+  return canvasTex(2048 * k, 512 * k, (g, w, H) => { g.scale(k, k); w /= k; H /= k; const h = H / 2; for (const port of [0, 1]) { g.save(); g.translate(0, port * h); g.beginPath(); g.rect(0, 0, w, h); g.clip()
     // one half per side, so the lettering reads the right way round on both
     const [a, b, c] = p; const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, a); gr.addColorStop(1, a); g.fillStyle = gr; g.fillRect(0, 0, w, h)
     const sw = (y0, y1, y2, col, th) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, y0); g.bezierCurveTo(w * .3, y0, w * .55, y1, w, y2); g.lineTo(w, y2 + th * .25); g.bezierCurveTo(w * .55, y1 + th, w * .3, y0 + th * 1.5, 0, y0 + th * 1.4); g.fill() }

@@ -27,18 +27,19 @@ On the ocean, a shark may come for your fish once it tires and starts coming in.
 
 ## Fin for a Fin
 
-Live, head-to-head matches between two players, anywhere with an internet connection. Tap **Fin for a Fin** on the title screen, start a match and send the link (or the five-character code) to a friend.
+Live, head-to-head matches between two to eight players, anywhere with an internet connection. Tap **Fin for a Fin** on the title screen, start a match and send the link (or the five-character code) to your friends.
 
-- Whoever starts the match and sends the invite is the host, and picks the course and the time of day. The guest sees the choices live. A change asks both players to tap ready again. Every course is open, even ones a player hasn't unlocked.
-- Both players get the same tackle, matched to the course (`src/kit.js`). Nothing earned or saved in a player's own game comes along except boat colour and settings.
-- A match lasts 10 minutes. One point each for the first fish, the biggest fish and the most fish. If numbers are level, the heavier total takes the point for most.
-- A fish has to be landed before the clock runs out. You see your rival's boat on the water and the map, and hear about each catch.
+- Whoever starts the match and sends the invite is the host, and picks the course and the time of day. Everyone else sees the choices live. If the host leaves, the next player takes over.
+- Once a second player joins, a one-minute clock runs. Anyone with the code can get in until it ends, then the match starts by itself. The host can tap **Start now** at any time. Every course is open, even ones a player hasn't unlocked.
+- Every player gets the same tackle, matched to the course (`src/kit.js`). Nothing earned or saved in a player's own game comes along except boat colour and settings.
+- A match lasts 10 minutes. One point each for the first fish, the biggest fish and the most fish. If numbers are level, the heavier total takes the point for most. If players finish level on points, the heavier total wins.
+- A fish has to be landed before the clock runs out. You see every rival's boat, each in its own colour, on the water and the map, and hear about each catch. Leaving mid-match gives up your catches; the match goes on while two are left.
 - Matches pay no money and never touch your own saved game.
 
-The two phones talk through a small Cloudflare Worker in `server/`, with one Durable Object per match that keeps the clock and the score. The game reaches it from the public page and from localhost only.
+The phones talk through a small Cloudflare Worker in `server/`, with one Durable Object per match that keeps the clock and the score. The game reaches it from the public page and from localhost only.
 
 ```
-npx wrangler dev -c server/wrangler.jsonc --port 8787 --var LENGTH:9000   # local server with 9 second matches
+npx wrangler dev -c server/wrangler.jsonc --port 8787 --var LENGTH:9000 --var JOIN:4000   # local server with 9 second matches
 node server/test.mjs                                                      # plays whole matches against it
 npx wrangler deploy -c server/wrangler.jsonc                              # publish the server
 ```
@@ -85,7 +86,7 @@ To update the public page, build and push the contents of `dist/` to the `gh-pag
 
 `lake.js` terrain and fishing spots · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` palms and reef · `seafish.js`, `newfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
 `boat.js` · `structures.js` docks and shop · `fish.js` schools and appetite · `species.js`, `species_sea.js`, `species_amazon.js` fish, lure, rod and job data ·
-`fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `duel.js` Fin for a Fin, `net.js` its connection, `kit.js` its tackle, `score.js` its points · `audio.js` sound
+`fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `duel.js` Fin for a Fin, `net.js` its connection, `kit.js` its tackle, `score.js` its points, `fleet.js` the rivals' boats · `audio.js` sound
 
 ## Credits
 
