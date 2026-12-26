@@ -25,14 +25,20 @@ A following fish won't take a lure or bait that just sits there. Give it a twitc
 
 On the ocean, a shark may come for your fish once it tires and starts coming in. Reeling at a steady gold pace is too slow to stay ahead of it: wind hard and ride the red to get the fish to the boat first. Sharks won't come right up to the boat.
 
-## Fin for a Fin
+## Multiplayer tournaments
 
-Live, head-to-head matches between two to eight players, anywhere with an internet connection. Tap **Fin for a Fin** on the title screen, start a match and send the link (or the five-character code) to your friends.
+Live matches between two to eight players, anywhere with an internet connection. Tap **Multiplayer tournaments** on the title screen, pick a type, start a match and send the link (or the five-character code) to your friends.
 
-- Whoever starts the match and sends the invite is the host, and picks the course and the time of day. Everyone else sees the choices live. If the host leaves, the next player takes over.
+There are two types, scored in `src/score.js`:
+
+- **Fin for a Fin**: one point each for the first fish, the biggest fish and the most fish. If numbers are level, the heavier total takes the point for most. If players finish level on points, the heavier total wins.
+- **Traditional Tournament**: the format real bass tournaments use. Only each player's five heaviest fish count, so a bigger catch replaces the smallest, and the heaviest total wins. If totals are level, the biggest single fish decides. Any species counts, on any course.
+
+How a match runs:
+
+- Whoever starts the match and sends the invite is the host, and picks the type, the length (5, 10 or 15 minutes), the course and the time of day. Everyone else sees the choices live. If the host leaves, the next player takes over.
 - Once a second player joins, a one-minute clock runs. Anyone with the code can get in until it ends, then the match starts by itself. The host can tap **Start now** at any time. Every course is open, even ones a player hasn't unlocked.
 - Every player gets the same tackle, matched to the course (`src/kit.js`). Nothing earned or saved in a player's own game comes along except boat colour and settings.
-- A match lasts 10 minutes. One point each for the first fish, the biggest fish and the most fish. If numbers are level, the heavier total takes the point for most. If players finish level on points, the heavier total wins.
 - A fish has to be landed before the clock runs out. You see every rival's boat, each in its own colour, on the water and the map, and hear about each catch. Leaving mid-match gives up your catches; the match goes on while two are left.
 - Matches pay no money and never touch your own saved game.
 
@@ -86,7 +92,7 @@ To update the public page, build and push the contents of `dist/` to the `gh-pag
 
 `lake.js` terrain and fishing spots · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` palms and reef · `seafish.js`, `newfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
 `boat.js` · `structures.js` docks and shop · `fish.js` schools and appetite · `species.js`, `species_sea.js`, `species_amazon.js` fish, lure, rod and job data ·
-`fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `duel.js` Fin for a Fin, `net.js` its connection, `kit.js` its tackle, `score.js` its points, `fleet.js` the rivals' boats · `audio.js` sound
+`fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `duel.js` multiplayer tournaments, `net.js` its connection, `kit.js` its tackle, `score.js` its points, `fleet.js` the rivals' boats · `audio.js` sound
 
 ## Credits
 

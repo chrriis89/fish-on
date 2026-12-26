@@ -2,7 +2,7 @@
 const KEY = 'fishon.v1'
 export const readSave = () => { try { return JSON.parse(localStorage.getItem(KEY) || 'null') } catch { try { return JSON.parse(window.name || 'null') } catch { return null } } }
 export const writeSave = s => { try { localStorage.setItem(KEY, JSON.stringify(s)) } catch { window.name = JSON.stringify(s) } }
-// A Fin for a Fin match in progress. It lives with this tab, so a reload lands back in the match and the player's own game is left alone.
+// A multiplayer match in progress. It lives with this tab, so a reload lands back in the match and the player's own game is left alone.
 const FIN = 'fishon.fin'
 export const MATCH = (() => { try { const m = JSON.parse(sessionStorage.getItem(FIN) || 'null'); return m && m.until > Date.now() ? m : null } catch { return null } })()
 export const setMatch = m => { try { sessionStorage.setItem(FIN, JSON.stringify({ ...m, until: Date.now() + 40 * 60e3 })); return !!sessionStorage.getItem(FIN) } catch { return false } }
