@@ -122,7 +122,7 @@ async function start() {
     const z = hud.mode === 'fish' ? fishing.zoom : 58; if (Math.abs(baseFov - z) > .02) { baseFov = z; fov() }
   }
   const life = new Life(scene, fx), lc = new LureCam(r); let lastDt = .016
-  let clock = 0, frame = 0, tms = 0, tn = 0, slow = 0
+  let clock = 0, frame = 0, tms = 0, tn = 0, slow = 0, wary = 8, rose = 0
   function tick(dt) {
     if (fishing.state === 'fight' && fishing.mode === 'jump') dt *= .5 // slow motion while a fish is in the air
     clock += dt; lastDt = dt; const paused = hud.paused && hud.mode !== 'shop'; const inp = hud.update(paused ? 0 : dt)
@@ -141,8 +141,8 @@ async function start() {
   function draw() { r.info.reset(); hideM[2] = fishing.rod.g; hideM[3] = fishing.cm || fishing.lureG; hideM[4] = hud.mode === 'fish' ? boat.motor : fishing.lureG; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = qual > 0 || frame % 2 === 0; frame++; water.renderMirror(scene, cam, [...new Set(hideM)]); pipe.render(scene, over, cam, water, { rays: qual > 0 })
     const s = fishing.state, el = hud.camEl(); if (el) { const b = el.getBoundingClientRect(), k = canvas.width / W, F = fishing, fight = s === 'fight', bob = F.bobbing, down = fight ? 0 : -F.lure.y; const foc = fight ? L.set(F.mesh.position.x, F.fy, F.mesh.position.z) : L.set(F.lure.x, bob ? F.ly ?? -.5 : F.lure.y, F.lure.z); lc.q.m.material.uniforms.e.value = PRESETS[tod].exposure * (2.1 + clamp(down / 30) * 2.2); lc.render(scene, world, foc, F.foot, fight ? F.f.m : F.rig ? 1.05 : .22, fight ? null : F.f, lastDt, { x: b.left * k, y: b.top * k, w: b.width * k, h: b.height * k, r: 13 * k }, canvas.width, canvas.height, [fishing.rod.g, boat.g]) } else lc.on = false }
   let last = performance.now(), raf; function loop(t) { raf = requestAnimationFrame(loop); const ms = t - last; last = t; tick(Math.min(ms / 1000, .05))
-    // drop or raise resolution to hold a smooth frame rate
-    if (ms < 200) { tms += ms; if (++tn >= 50) { const a = tms / tn; tms = tn = 0; if (a > 30 && scale <= .551 && qual > 0) { qual--; scale = .8; resize(); slow = 20 } else if (a > 24 && scale > .55) { scale = Math.max(.55, scale * (a > 34 ? .8 : .9)); resize(); slow = 6 } else if (a < 17.2 && scale < 1 && --slow < 0) { scale = Math.min(1, scale * 1.06); resize(); slow = 8 } } }
+    // drop or raise resolution to hold a smooth frame rate; if a raise proves too much, wait far longer before trying again, so the picture doesn't pulse
+    if (ms < 200) { tms += ms; if (++tn >= 50) { rose--; const a = tms / tn; tms = tn = 0; if (a > 30 && scale <= .551 && qual > 0) { qual--; scale = .8; resize(); slow = 20 } else if (a > 24 && scale > .55) { if (rose > 0) wary = Math.min(200, wary * 3); scale = Math.max(.55, scale * (a > 34 ? .8 : .9)); resize(); slow = Math.max(6, wary) } else if (a < 17.2 && scale < 1 && --slow < 0) { scale = Math.min(1, scale * 1.06); resize(); slow = wary; rose = 7 } } }
     if (!window.noDraw) draw() }
   document.addEventListener('visibilitychange', () => { const h = document.hidden; suspend(h); if (!dev || dev2) { cancelAnimationFrame(raf); if (!h) { last = performance.now(); raf = requestAnimationFrame(loop) } } })
   tick(.016); r.compile(scene, cam); r.compile(over, cam); draw(); bar.style.width = '100%'; loadEl.style.opacity = 0; loadEl.style.pointerEvents = 'none'; setTimeout(() => loadEl.remove(), dev ? 0 : 900)

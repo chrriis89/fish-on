@@ -84,7 +84,8 @@ export class School {
   add(sp, x, z, len, spot) { const R = this.R, S = SPECIES[sp]; const f = { sp, hx: x, hz: z, x, z, y: -1, len, m: len * .0254, spot, h: R() * 6.28, v: .2, ph: R() * 9, tgt: null, t: R() * 5, amp: .02, turn: 0, st: 'cruise', mood: R.range(.75, 1.25), cool: 0 }; f.dep = R.range(...S.depth); f.y = -Math.min(f.dep, depth(x, z) - .2); this.fish.push(f); return f }
   weight(f) { return +(SPECIES[f.sp].lb(f.len) * (f.legend ? .92 : 1)).toFixed(2) }
   near(x, z, r) { return this.fish.filter(f => !f.gone && (f.x - x) ** 2 + (f.z - z) ** 2 < r * r) }
-  steer(f, tx, ty, tz, sp, dt, k = 2.2) { const a = Math.atan2(tx - f.x, tz - f.z), d = wrapPi(a - f.h); f.turn = damp(f.turn, clamp(d, -1, 1), 5, dt); f.h += clamp(d, -1, 1) * Math.min(1, k * dt / (1 + Math.max(0, f.m - 1) * .5)); f.v = damp(f.v, sp, 2.5, dt); f.x += Math.sin(f.h) * f.v * dt; f.z += Math.cos(f.h) * f.v * dt; f.y = damp(f.y, ty, .9 + sp, dt); f.pit = damp(f.pit || 0, clamp((ty - f.y) * -.7, -.5, .5), 3, dt) }
+  steer(f, tx, ty, tz, sp, dt, k = 2.2) { const a = Math.atan2(tx - f.x, tz - f.z), d = wrapPi(a - f.h) * smooth(.02, .45, Math.hypot(tx - f.x, tz - f.z)); // once it has arrived there is nothing left to turn toward
+    f.turn = damp(f.turn, clamp(d, -1, 1), 5, dt); f.h += clamp(d, -1, 1) * Math.min(1, k * dt / (1 + Math.max(0, f.m - 1) * .5)); f.v = damp(f.v, sp, 2.5, dt); f.x += Math.sin(f.h) * f.v * dt; f.z += Math.cos(f.h) * f.v * dt; f.y = damp(f.y, ty, .9 + sp, dt); f.pit = damp(f.pit || 0, clamp((ty - f.y) * -.7, -.5, .5), 3, dt) }
   update(dt, cam, boat, lure, time) {
     const n = {}; for (const sp in this.im) n[sp] = 0; const cx = cam.position.x, cz = cam.position.z
     for (const f of this.fish) {

@@ -49,8 +49,11 @@ export class Fishing {
   }
   swing() {
     this.sw = 1.2; if (this.state !== 'water') return; sfx.hook(); if (this.rig) { this.sab.jig(); return }
-    if (this.bite > 0) { const q = this.biteT - this.bite; this.hook(q) } else if (this.f && this.nib > 0) { this.ui.toast('Too soon. Wait for the full take.'); this.reject(null, true) } else { this.lure.addScaledVector(this.dirToFoot(), .5); this.fx.rip.drop(this.lure.x, this.lure.z, .3, -.05, .1); haptic(1); const f = this.f; if (f && f.st === 'follow') { f.tw = (f.tw || 0) + 1; f.int = Math.min(1.2, (f.int ?? 1) + .55); f.lastTw = 0; f.t = Math.min(f.t, f.insp * .6) } }
+    if (this.bite > 0) { const q = this.biteT - this.bite; this.hook(q) } else if (this.f && this.nib > 0) { this.ui.toast('Too soon. Wait for the full take.'); this.reject(null, true) } else { this.haul(.5, this.wt ? -this.lure.y : 0); this.fx.rip.drop(this.lure.x, this.lure.z, .3, -.05, .1); haptic(1); const f = this.f; if (f && f.st === 'follow') { f.tw = (f.tw || 0) + 1; f.int = Math.min(1.2, (f.int ?? 1) + .55); f.lastTw = 0; f.t = Math.min(f.t, f.insp * .6) } }
   }
+  // Bring the lure toward the boat by up to s metres. One that is still deep stops a few metres off the bow and comes
+  // straight up from there: right under the rod it would hop from side to side and shake the view with it.
+  haul(s, down) { const L = this.lure, d = Math.hypot(this.foot.x - L.x, this.foot.z - L.z), k = Math.min(s, d - lerp(1.2, 4.2, clamp((down - .8) / 4))); if (k > 0) L.addScaledVector(this.dirToFoot(), k) }
   dirToFoot() { return new V(this.foot.x - this.lure.x, 0, this.foot.z - this.lure.z).normalize() }
   reject(why, early) { const f = this.f; if (!f) return; f.st = 'flee'; f.t = 1.1; f.fa = Math.random() * 6.28; f.cool = early ? 25 : 16; this.f = null; this.nib = 0; this.bite = 0; this.scan = 1.6; if (why) this.ui.hint(f.sp, why) }
   hook(q) {
@@ -62,7 +65,7 @@ export class Fishing {
     this.shk = null; this.shkAt = SEA && !S.shark && !S.squid && f.m < 2.4 && Math.random() < (this.save.sharkSeen ? .4 : .7) ? .3 + Math.random() * .3 : -1   // shows up once the fish has tired to this much stamina, when it is coming in
   }
   end(won, msg) {
-    this.sharkGone(); this.scene.remove(this.mesh); dragSound(0); const f = this.f; this.f = null; this.bite = 0
+    this.sharkGone(); this.scene.remove(this.mesh); this.mesh.material.dispose(); dragSound(0); const f = this.f; this.f = null; this.bite = 0
     if (won) { f.st = 'cruise'; f.tgt = null; f.gone = f.legend ? 900 : f.rover ? 1e9 : 150; f.rest = f.rover ? 6 : 0; this.state = 'caught'; sfx.win(); haptic(3); const s = spotAt(this.boat.pos.x, this.boat.pos.z); this.ui.caught({ sp: f.sp, len: +f.len.toFixed(1), lb: this.lb, legend: !!f.legend, down: this.down, lure: this.tk.id, live: !!this.tk.live, spot: s?.id === f.spot ? f.spot : (f.spot || s?.id), time: this.tod }); this.showFish(f) } else { f.st = 'flee'; f.t = 1.6; f.fa = this.a; f.cool = 45; f.x = this.mesh.position.x; f.z = this.mesh.position.z; this.ui.event(msg, true); sfx.lose(); this.state = 'ready'; this.pw = 0; this.T = 0 }
   }
   showFish(f) { this.cm = fishMesh(f.sp); this.cm.traverse(o => { if (o.material) { o.material = o.material.clone(); o.material.onBeforeCompile = this.cm.material.onBeforeCompile; o.material.envMapIntensity = 2.6; if (o.material.map) { o.material.emissive.set(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = this.tod === 'day' ? .22 : .24 } } }); const S = SPECIES[f.sp]; this.cms = f.m / .643 / S.l; this.cml = f.m; this.scene.add(this.cm); if (!this.fist) { this.fist = new THREE.Mesh(longArm(this.boat.handGeo), this.boat.skin); this.fist.frustumCulled = false; this.fist.rotation.order = 'YXZ' } this.scene.add(this.fist); this.side = f.m > 1.35; this.fist.visible = !this.side; if (isSea(f.sp)) this.cm.material.emissiveIntensity *= this.side ? .8 : .3; if (this.side) this.cm.material.envMapIntensity = 1.8; this.ct = 0; this.rod.g.visible = false; this.lureG.visible = false; this.line.visible = false; this.cp0 = this.pitch }
@@ -85,7 +88,7 @@ export class Fishing {
   }
   water(dt, v) {
     const T = this.tk, L = this.lure, W = this.wt, bob = this.bobbing; this.ot += dt; this.spd = damp(this.spd, v, 5, dt); const bot = depth(L.x, L.z)
-    if (v > .02) { const d = this.dirToFoot(); L.addScaledVector(d, v * dt * (W ? lerp(.8, .22, clamp(-L.y / 6)) : 1)) }
+    if (v > .02) this.haul(v * dt * (W ? lerp(.8, .22, clamp(-L.y / 6)) : 1), W ? -L.y : 0)
     const dist = Math.hypot(L.x - this.foot.x, L.z - this.foot.z); if (dist < 1.9 && !this.bite && (!W || L.y > -1.5)) { this.toReady(); return }
     if (W) { // the lead takes it down; winding lifts it, resting lets it settle again
       const to = -bot + .12; if (v > .15) { L.y = Math.min(-.3, L.y + v * 1.1 * dt); this.rest = 1.8 } else if ((this.rest -= dt) <= 0) L.y -= W.rate * (L.y < -W.max ? .7 : 1) * dt; L.y = Math.max(L.y, to); this.ly = L.y
@@ -178,7 +181,7 @@ export class Fishing {
     const c = this.cam; if (this.state === 'fight') { const k = this.mode === 'jump' ? 5 : 3; this.yaw += wrapPi(this.a - this.yaw) * Math.min(1, k * dt); const tp = -Math.atan2(1.55 + Math.min(0, -this.fy) * .5, this.D) * .62 + (this.mode === 'jump' ? .05 : 0); this.pitch = damp(this.pitch, clamp(tp, -.55, .1), 2.5, dt) }
     if (this.state === 'caught') this.pitch = damp(this.pitch, this.side ? this.sideP || -.3 : -.05, 3, dt)
     // ease in towards the lure or the fish, unless the player is looking around
-    this.lookT = Math.max(0, this.lookT - dt); let z = 58; const L = this.lure; if ((this.state === 'water' || this.state === 'fly') && !this.lookT) { const d = Math.max(3, Math.hypot(L.x - c.position.x, L.z - c.position.z)), ay = Math.atan2(L.x - c.position.x, L.z - c.position.z); z = clamp(66 - d * 1.75, 27, 58) - (this.bite > 0 ? 5 : 0); if (this.state === 'fly') z = 50; const e = this.state === 'fly' ? 2.5 : 2; this.yaw += wrapPi(ay + .012 * z / 27 - this.yaw) * Math.min(1, e * dt); this.pitch = damp(this.pitch, -Math.atan2(2.1, d) + z * .0016, e, dt) } else if (this.state === 'fight') z = clamp((this.giant ? 62 : 60) - this.D * lerp(1.45, .85, this.giant || 0), BIG ? 20 : 28, 58) - (this.mode === 'jump' ? clamp(this.D * .75, 0, 14) : 0)
+    this.lookT = Math.max(0, this.lookT - dt); let z = 58; const L = this.lure; if ((this.state === 'water' || this.state === 'fly') && !this.lookT) { const d = Math.max(3, Math.hypot(L.x - c.position.x, L.z - c.position.z)), ay = Math.atan2(L.x - c.position.x, L.z - c.position.z); z = clamp(66 - d * 1.75, 27, 58) - (this.bite > 0 ? 5 : 0); if (this.state === 'fly') z = 50; const e = this.state === 'fly' ? 2.5 : 2; if (Math.hypot(L.x - c.position.x, L.z - c.position.z) > 1) this.yaw += wrapPi(ay + .012 * z / 27 - this.yaw) * Math.min(1, e * dt); this.pitch = damp(this.pitch, -Math.atan2(2.1, d) + z * .0016, e, dt) } else if (this.state === 'fight') z = clamp((this.giant ? 62 : 60) - this.D * lerp(1.45, .85, this.giant || 0), BIG ? 20 : 28, 58) - (this.mode === 'jump' ? clamp(this.D * .75, 0, 14) : 0)
     this.zoom = damp(this.zoom, z, this.bite > 0 || this.mode === 'jump' && this.state === 'fight' ? 6 : 1.8, dt)
     const p = this.boat.local(0, .56 + 1.58, 2.15); const back = new V(Math.sin(this.yaw), 0, Math.cos(this.yaw)); c.position.copy(p).addScaledVector(back, .35); c.rotation.set(this.pitch, this.yaw + Math.PI, this.state === 'fight' ? this.lean * .025 : 0, 'YXZ'); c.updateMatrixWorld(true)
   }

@@ -48,8 +48,8 @@ export class Sabiki {
   hang(m, i) { const d = m.userData.side, t = this.t + i * 1.9, r = d * (1.05 + Math.sin(t * 1.3) * .5), p = .35 + Math.sin(t * 2.1) * .28; m.rotation.set(p, r - Math.PI + Math.sin(t * 9) * .12, Math.sin(t * 6) * .25, 'YXZ'); A.set(0, 0, .31 * m.userData.s).applyEuler(m.rotation); m.position.set(d * .125, hookY(i) - .042, 0).sub(A) }
   water(dt, v) {
     const F = this.F, L = F.lure, bot = depth(L.x, L.z); this.t += dt; this.jigT = Math.max(0, this.jigT - dt); this.kick = Math.max(0, this.kick - dt * 1.7); F.spd = damp(F.spd, v, 5, dt)
-    const d = F.dirToFoot(), dist = Math.hypot(L.x - F.foot.x, L.z - F.foot.z), up = v > .12, full = this.n >= Math.min(HOOKS, this.room), fishy = bot > 2.4, floor = -Math.max(1, Math.min(bot - 1.05, 6.5))
-    if (up) { this.y = Math.min(-.35, this.y + v * lerp(1.15, .95, this.n / HOOKS) * dt); L.addScaledVector(d, v * dt * lerp(1, .25, clamp(-this.y / 4))) } else this.y = Math.max(floor, this.y - 1.9 * dt)
+    const dist = Math.hypot(L.x - F.foot.x, L.z - F.foot.z), up = v > .12, full = this.n >= Math.min(HOOKS, this.room), fishy = bot > 2.4, floor = -Math.max(1, Math.min(bot - 1.05, 6.5))
+    if (up) { this.y = Math.min(-.35, this.y + v * lerp(1.15, .95, this.n / HOOKS) * dt); F.haul(v * dt * lerp(1, .25, clamp(-this.y / 4)), -this.y) } else this.y = Math.max(floor, this.y - 1.9 * dt)
     L.y = this.y + Math.sin(this.kick * Math.PI) * .42; F.ly = L.y
     if (dist < 2 && this.y > -.9) { this.land(); return }
     if (!fishy) { if (!this.told) { this.told = 1; F.ui.toast('Mackerel want at least 8 ft of water. Cast somewhere deeper.') } } else {
