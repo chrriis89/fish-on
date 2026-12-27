@@ -2,7 +2,7 @@
 // so nothing a player has earned or saved comes into the match, and nothing in the match goes back to their own game.
 import { TACKLE, WEIGHTS } from './species.js'
 import { PLACE } from './place.js'
-// The rod suits the course: bass, pike and catfish on the lake; tuna, marlin and hammerheads on the ocean; arapaima on the Amazon.
+// The rod suits the course: bass, hybrids and catfish on the lake; tuna, marlin and makos on the ocean; arapaima on the Amazon.
 const BOX = {
   lake: { rod: 'r3', ln: 'l1', lines: ['l1', 'l2'], lure: 'worm' },
   ocean: { rod: 'o3', ln: 'l3', lines: ['l2', 'l3', 'l4'], lure: 'mullet' },

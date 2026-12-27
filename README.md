@@ -52,7 +52,7 @@ npx wrangler deploy -c server/wrangler.jsonc                              # publ
 
 ## Lake, ocean and Amazon
 
-You start with $10 on the lake. Money comes only from catching fish. At first you can only tag and release, which pays a small reward, and catch jobs pay a bonus. Save up $75 for a **commercial fishing license** at Sully's and every catch gets a Keep and sell button that pays about three times as much, in all three places. Sharks are always tagged and released, for a full research bounty. Speeding in a no-wake zone costs $10 and running aground costs $20.
+You start with $10 on the lake. Money comes only from catching fish. At first you can only tag and release, which pays a small reward, and catch jobs pay a bonus. Save up $75 for a **commercial fishing license** at Sully's and every catch gets a Keep and sell button that pays about three times as much, in all three places. Sharks and giant sea bass (protected in California) are always tagged and released, for a full research bounty. Speeding in a no-wake zone costs $10 and running aground costs $20.
 
 - The **ocean** opens for good the first time you hold $100.
 - The **Amazon River** opens for good once you have caught an ocean fish and hold $200 while on the ocean.
@@ -63,7 +63,7 @@ You start with $10 on the lake. Money comes only from catching fish. At first yo
 
 **Dana Point, California** starts at Dana Wharf inside Dana Point Harbor and runs out to Catalina and San Clemente Island. The harbor, Avalon and Pyramid Cove are true size. The open sea between them is drawn in to about a fourteenth of its length so a crossing takes minutes, but every depth is the real one for that spot. Named waters are real too: 14 Mile Bank, the Slide, Farnsworth Bank, the Catalina Escarpment, the Santa Catalina Basin, the San Pedro Basin, the San Diego Trough, and Crespi, Emery and Thirtymile. Sully's has two shops here, on Dana Wharf and in Avalon.
 
-Both are drawn with north up on the map. Tap a gold ring and **Run there now** to skip the drive. Buildings are the real footprints with simplified fronts. The fish are the game's own mix, not a survey of what lives there.
+Both are drawn with north up on the map. Tap a gold ring and **Run there now** to skip the drive. Buildings are the real footprints with simplified fronts. The fish are ones that live in each place, sized and placed to suit the game.
 
 Open the map and tap **Head to the bait shop** to go straight to Sully's without driving there. With two shops, it takes you to the nearer one unless you tap the other first.
 
@@ -78,7 +78,14 @@ Each place has its own bait, lures, rods and jobs; cash, the license, line, sink
 
 ## Where fish bite
 
-Fish bite anywhere that is at least 3 ft deep. The gold rings are simply the best spots. Any sinker, chosen at the top of the tackle box, takes your bait all the way to the bottom: 1 oz is free and slow, 8 oz is quick to 100 ft, and the 3 lb lead drops like a stone. Some fish, such as lake trout, sturgeon, golden tilefish, swordfish and sixgill sharks, live only down deep. **Giant squid** live in the Santa Catalina Basin, about 3,900 ft down between the two islands. The 3 lb lead gets there in half a minute.
+Fish bite anywhere that is at least 3 ft deep. The gold rings are simply the best spots. Any sinker, chosen at the top of the tackle box, takes your bait all the way to the bottom: 1 oz is free and slow, 8 oz is quick to 100 ft, and the 3 lb lead drops like a stone. Some fish, such as blue catfish, vermilion rockfish, sablefish, swordfish and sixgill sharks, live only down deep. **Giant squid** live in the Santa Catalina Basin, about 3,900 ft down between the two islands. The 3 lb lead gets there in half a minute.
+
+### Who lives where
+
+- **Lake Norman:** bluegill, black crappie, white and yellow perch, largemouth and spotted bass, hybrid striped bass, channel, blue and flathead catfish, longnose gar.
+- **Dana Point to San Clemente Island:** calico bass, California sheephead, California halibut, Pacific barracuda, yellowtail, white seabass, giant sea bass, dorado, yellowfin and bluefin tuna, striped marlin, swordfish, vermilion rockfish, sablefish, mackerel, leopard, mako, smooth hammerhead, great white and sixgill sharks, and giant squid.
+
+A new species also has to be added to the weight list in `server/worker.js`, or tournaments won't count it.
 
 ## Line
 
@@ -98,7 +105,7 @@ To update the public page, build and push the contents of `dist/` to the `gh-pag
 
 ## Layout
 
-`boot.js` start-up and loading · `geo.js` reads the packed map data · `lake.js` depths, heights and fishing spots · `land.js` terrain tiles, houses and distant trees · `moor.js` docks and moored boats · `landmarks.js` the dam, power station, Casino and beacons · `chart.js` map drawing · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` California kelp, rock and palms · `seafish.js`, `newfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
+`boot.js` start-up and loading · `geo.js` reads the packed map data · `lake.js` depths, heights and fishing spots · `land.js` terrain tiles, houses and distant trees · `moor.js` docks and moored boats · `landmarks.js` the dam, power station, Casino and beacons · `chart.js` map drawing · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` California kelp, rock and palms · `seafish.js`, `newfish.js`, `localfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
 `boat.js` · `structures.js` docks and shop · `fish.js` schools and appetite · `species.js`, `species_sea.js`, `species_amazon.js` fish, lure, rod and job data ·
 `fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `duel.js` multiplayer tournaments, `net.js` its connection, `kit.js` its tackle, `score.js` its points, `fleet.js` the rivals' boats · `audio.js` sound
 

@@ -10,6 +10,7 @@ import { SEA, AMZ, BIG } from './place.js'
 import { seaY } from './sea.js'
 import { isSea, seaGeo, seaTex } from './seafish.js'
 import './newfish.js'
+import './localfish.js'
 // fish are drawn a little larger than life so small ones read on a phone; giants need no help
 export const sizeUp = m => lerp(lerp(1.7, 1.15, clamp(m / .8)), .94, smooth(1.1, 2.6, m))
 const BASE = .643 // model length in metres
@@ -56,7 +57,7 @@ export class School {
     this.R = rng(2024); this.fish = []; this.scene = scene; this.im = {}
     for (const sp in SPECIES) { const g = fishGeo(sp, true).clone(); const iS = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 3), 3); iS.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iS', iS); const m = new THREE.InstancedMesh(g, fishMat(sp, true), MAXI); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.layers.set(1); scene.add(m); this.im[sp] = m }
     const R = this.R; const place = (sp, cx, cz, r, spot, n) => { const S = SPECIES[sp]; for (let i = 0, g = 0; i < n && g < 200; g++) { const a = R() * 6.283, q = Math.sqrt(R()) * r, x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q, d = depth(x, z); if (d < .9 || d < S.depth[0] * .8) continue; const k = Math.pow(R(), 2.1); this.add(sp, x, z, lerp(S.len[0], S.len[1], k), spot); i++ } }
-    for (const s of SPOTS) { if (s.type === 'shop' && AMZ) { place('piranha', 0, 218, 20, 'shop', 12); place('peacock', 0, 214, 24, 'shop', 5); continue } if (s.type === 'shop') { const [x, z] = s.shop.out(0, 224); if (SEA) { place('snapper', x, z, 16, 'shop', 10); place('cuda', x, z, 20, 'shop', 4) } else { place('bluegill', x, z, 14, 'shop', 14); place('largemouth', x, z, 16, 'shop', 4); place('crappie', x, z, 14, 'shop', 4) } continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * (SEA ? s.r * s.r / 640 : AMZ ? s.r * s.r / 700 : 2.6))) } }
+    for (const s of SPOTS) { if (s.type === 'shop' && AMZ) { place('piranha', 0, 218, 20, 'shop', 12); place('peacock', 0, 214, 24, 'shop', 5); continue } if (s.type === 'shop') { const [x, z] = s.shop.out(0, 224); if (SEA) { place('calico', x, z, 16, 'shop', 10); place('pcuda', x, z, 20, 'shop', 4) } else { place('bluegill', x, z, 14, 'shop', 14); place('largemouth', x, z, 16, 'shop', 4); place('crappie', x, z, 14, 'shop', 4) } continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * (SEA ? s.r * s.r / 640 : AMZ ? s.r * s.r / 700 : 2.6))) } }
     for (const sp in SPECIES) { const w = SPECIES[sp].spots.open || 0; if (REAL) { for (let i = 0; i < w * (SEA ? 16 : 12) * (sp === 'bluegill' ? 3 : 1); i++) this.add(sp, 1e6, 1e6, lerp(SPECIES[sp].len[0], SPECIES[sp].len[1], Math.pow(R(), 2.1)), null).roam = 1; continue } for (let i = 0; i < w * 12; i++) { const x = R.range(-360, 360), z = R.range(-330, 215); if (depth(x, z) > 2) place(sp, x, z, 12, null, 1 + (sp === 'bluegill' ? 3 : 0)) } }
     const l = SPOTS.find(s => s.id === LEGEND.spot); this.legend = this.add(LEGEND.sp, l.x - 6, l.z - 8, LEGEND.len, l.id); this.legend.legend = true
     // fish that belong nowhere in particular: they turn up wherever you stop, so any water worth fishing holds some
