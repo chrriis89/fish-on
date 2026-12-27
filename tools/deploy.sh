@@ -5,7 +5,6 @@ cd "$(dirname "$0")/.."
 npx vite build --logLevel error
 V=$(git rev-parse --short HEAD)
 T=$(git log -1 --format="%(trailers)")
-sed -i "s#assets/game.js#assets/game.js?v=$V#; s#assets/index.css#assets/index.css?v=$V#" dist/index.html
 W=$(mktemp -d)
 git worktree add -q --detach "$W"
 ( cd "$W"
