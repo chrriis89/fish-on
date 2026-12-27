@@ -1,11 +1,11 @@
 // Deep-water and Amazon fish, in the same table as the ocean's: body profile, fins and painted skin.
 import { SHAPE } from './seafish.js'
 import { lerp, smooth, noise } from './util.js'
-const hump = (q, a = .8, b = .12, e = .6) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, q * a + b))), e)
+export const hump = (q, a = .8, b = .12, e = .6) => Math.pow(Math.max(0, Math.sin(Math.PI * Math.min(1, q * a + b))), e)
 // thin whiskers: root t, height, and the points they trail through (sideways, up, back)
-const whisk = (F, t, y, pts, col, r = .0016) => { for (const s of [-1, 1]) { const q = pts.map(([x, h, b]) => [s * (F.wid(t) * .8 + x), y + h, F.Z(t) - b]); F.f(q, q.map(p => [p[0] - s * r * 2.4, p[1] - r * 1.8, p[2] - r]), [0, 1, 0], r, col) } }
+export const whisk = (F, t, y, pts, col, r = .0016) => { for (const s of [-1, 1]) { const q = pts.map(([x, h, b]) => [s * (F.wid(t) * .8 + x), y + h, F.Z(t) - b]); F.f(q, q.map(p => [p[0] - s * r * 2.4, p[1] - r * 1.8, p[2] - r]), [0, 1, 0], r, col) } }
 const scales = (P, t0, t1, k0, k1, s, c, a) => { const { g, W, Y, rgb } = P; g.strokeStyle = rgb(c, a); g.lineWidth = Math.max(1, s * .11); let row = 0; for (let y = Y(k1); y < Y(k0); y += s * .55, row++) for (let x = t0 * W + (row % 2) * s * .5; x < t1 * W; x += s) { g.beginPath(); g.arc(x, y, s * .55, -1.2, 1.2); g.stroke() } }
-const gill = (P, t, k, r, c = [20, 20, 20], a = .45) => { const { g, W, Y, rgb } = P; g.strokeStyle = rgb(c, a); g.lineWidth = 4; g.beginPath(); g.arc((t) * W - r, Y(k), r, -1.05, 1.05); g.stroke() }
+export const gill = (P, t, k, r, c = [20, 20, 20], a = .45) => { const { g, W, Y, rgb } = P; g.strokeStyle = rgb(c, a); g.lineWidth = 4; g.beginPath(); g.arc((t) * W - r, Y(k), r, -1.05, 1.05); g.stroke() }
 
 Object.assign(SHAPE, {
   // ---- lake, deep

@@ -2,8 +2,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { score, GAMES, MINUTES } from '../src/score.js'
 
-// the heaviest each fish grows, so a made-up catch is refused
-const MAX = {"lake":{"bluegill":2,"crappie":3,"largemouth":16,"smallmouth":6,"walleye":10,"trout":8,"pike":23,"catfish":19,"laketrout":31,"sturgeon":135},"ocean":{"snapper":21,"cuda":45,"grouper":75,"mahi":54,"tuna":315,"sail":136,"marlin":825,"blacktip":182,"hammer":825,"white":3990,"tile":48,"sword":655,"sixgill":1838,"gsquid":701},"amazon":{"piranha":5,"peacock":28,"arowana":14,"tambaqui":70,"payara":39,"redtail":110,"eel":50,"arapaima":728,"piraiba":483}}
+// the heaviest each fish grows, so a made-up catch is refused. A species that has left the game stays listed, for phones that still have the older version open
+const MAX = {"lake":{"bluegill":2,"crappie":3,"largemouth":16,"spotbass":6,"whiteperch":2,"yperch":2,"hybrid":14,"catfish":19,"flathead":64,"bluecat":57,"gar":25,"smallmouth":6,"walleye":10,"trout":8,"pike":23,"laketrout":31,"sturgeon":135},"ocean":{"calico":10,"sheephead":25,"halibut":54,"pcuda":16,"yellowtail":58,"wsb":76,"gsb":507,"mahi":54,"tuna":315,"bluefin":481,"smarlin":223,"leopard":59,"mako":845,"shammer":504,"white":3990,"vermil":15,"sable":24,"sword":655,"sixgill":1838,"gsquid":701,"snapper":21,"cuda":45,"grouper":75,"sail":136,"marlin":825,"blacktip":182,"hammer":825,"tile":48},"amazon":{"piranha":5,"peacock":28,"arowana":14,"tambaqui":70,"payara":39,"redtail":110,"eel":50,"arapaima":728,"piraiba":483}}
 const TIMES = ['dawn', 'day', 'dusk'], ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const SEATS = 8, JOIN = 60000, COUNTDOWN = 6000, GRACE = 2500, SLOW = 45000, LOADING = 120000, KEEP = 24 * 3600e3
 const HOME = 'https://chrriis89.github.io'
