@@ -12,8 +12,8 @@ const LAKE_SPECIES = {
   trout: { name: 'Rainbow Trout', len: [9, 26], lb: l => .00042 * l ** 3, h: .70, w: .85, l: 1.12, pull: 1.05, price: 12, rarity: .9, depth: [2, 10], spots: { deep: 3, open: 1.4, rock: .5 }, bio: 'Cold, clear, open water. Runs like a rocket.', jumps: 1.3, flat: 1 },
   pike: { name: 'Northern Pike', len: [20, 44], lb: l => .00026 * l ** 3, h: .50, w: .66, l: 1.38, pull: 1.45, price: 16, rarity: .6, depth: [1, 6], spots: { weeds: 3, reeds: 1, lily: .7, open: .5 }, bio: 'All teeth and bad temper. Hold on.', flat: 1 },
   catfish: { name: 'Channel Catfish', len: [14, 34], lb: l => .00045 * l ** 3, h: .72, w: 1.32, l: 1.12, pull: 1.35, price: 11, rarity: .7, depth: [4, 14], spots: { deep: 3.4, timber: 1, open: .4 }, bio: 'Lives on the bottom. Hits like a dropped anvil.', flat: 1, whisk: 1 },
-  laketrout: { name: 'Lake Trout', len: [16, 40], lb: l => .00046 * l ** 3, h: 1, w: 1, l: 1, pull: .85, price: 14, rarity: 1, depth: [6.5, 14], deep: 1, spots: { deep: 3, open: .7 }, bio: 'Lives in the cold and the dark. You need lead to reach it.' },
-  sturgeon: { name: 'Lake Sturgeon', len: [34, 76], lb: l => .00030 * l ** 3, h: 1, w: 1, l: 1, pull: .52, price: 9, rarity: .55, depth: [7.5, 15], deep: 1, spots: { deep: 2, open: .3 }, bio: 'A living fossil in armour. It was here before the lake was.' },
+  laketrout: { name: 'Lake Trout', len: [16, 40], lb: l => .00046 * l ** 3, h: 1, w: 1, l: 1, pull: .85, price: 14, rarity: 1, depth: [6.5, 30], deep: 1, spots: { deep: 3, open: .7 }, bio: 'Lives in the cold and the dark. You need lead to reach it.' },
+  sturgeon: { name: 'Lake Sturgeon', len: [34, 76], lb: l => .00030 * l ** 3, h: 1, w: 1, l: 1, pull: .52, price: 9, rarity: .55, depth: [7.5, 33], deep: 1, spots: { deep: 2, open: .3 }, bio: 'A living fossil in armour. It was here before the lake was.' },
 }
 export const SPECIES = BIG ? O.SPECIES : LAKE_SPECIES
 export const LEGEND = BIG ? O.LEGEND : { sp: 'largemouth', name: 'Old Moses', len: 29.5, spot: 'lily', pay: 250, on: ['frog', 'swimbait'] }
@@ -51,7 +51,7 @@ export const RODS = BIG ? O.RODS : [
 export const WEIGHTS = [
   { id: 'w1', name: '1 oz sinker', short: '1 oz', price: 6, max: 10, rate: 2.4, note: 'Sinks to the bottom. Quick to 33 ft, slow after that.' },
   { id: 'w2', name: '8 oz sinker', short: '8 oz', price: 25, max: 30.5, rate: 4.6, note: 'Sinks to the bottom. Quick to 100 ft.' },
-  { id: 'w3', name: '3 lb deep-drop lead', short: '3 lb', price: 60, max: 160, rate: 8, note: 'Plummets to the bottom, even 400 ft down where the squid live.' },
+  { id: 'w3', name: '3 lb deep-drop lead', short: '3 lb', price: 60, max: 160, rate: 8, note: 'Plummets to the bottom, even the 3,900 ft where the squid live.' },
 ]
 export const WT = Object.fromEntries(WEIGHTS.map(w => [w.id, w]))
 // line: up is the heaviest fish it holds, min the smallest that isn't put off by it. Yours in every place, like sinkers.
@@ -75,14 +75,14 @@ export const UPGRADES = [
 export const JOBS = BIG ? O.JOBS : [
   { t: 'Catch any fish', n: 1, pay: 10, ok: () => 1 },
   { t: 'Catch 3 bluegill', n: 3, pay: 20, ok: c => c.sp === 'bluegill' },
-  { t: 'Catch 2 crappie from Old Timber', n: 2, pay: 30, ok: c => c.sp === 'crappie' && c.spot === 'timber' },
+  { t: 'Catch 2 crappie from Lucky Creek Timber', n: 2, pay: 30, ok: c => c.sp === 'crappie' && c.spot === 'timber' },
   { t: 'Catch a bass on an artificial lure', n: 1, pay: 35, ok: c => /mouth/.test(c.sp) && !c.live },
-  { t: 'Catch a smallmouth at Eagle Rock', n: 1, pay: 45, ok: c => c.sp === 'smallmouth' && c.spot === 'eagle' },
+  { t: 'Catch a smallmouth off the Cowans Ford riprap', n: 1, pay: 45, ok: c => c.sp === 'smallmouth' && c.spot === 'eagle' },
   { t: 'Catch a 3 lb trout or bigger', n: 1, pay: 60, ok: c => c.sp === 'trout' && c.lb >= 3 },
-  { t: 'Catch a pike from The Hump', n: 1, pay: 75, ok: c => c.sp === 'pike' && c.spot === 'hump' },
+  { t: 'Catch a pike from the Ramsey Creek Hump', n: 1, pay: 75, ok: c => c.sp === 'pike' && c.spot === 'hump' },
   { t: 'Catch 2 walleye', n: 2, pay: 90, ok: c => c.sp === 'walleye' },
   { t: 'Catch a 10 lb catfish', n: 1, pay: 110, ok: c => c.sp === 'catfish' && c.lb >= 10 },
-  { t: 'Land Old Moses in Lily Cove', n: 1, pay: 400, ok: c => c.legend },
+  { t: 'Land Old Moses in Jetton Cove', n: 1, pay: 400, ok: c => c.legend },
   { t: 'Catch a fish from below 25 ft', n: 1, pay: 60, ok: c => c.down >= 25 },
   { t: 'Catch a lake sturgeon', n: 1, pay: 150, ok: c => c.sp === 'sturgeon' },
 ]

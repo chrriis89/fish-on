@@ -60,7 +60,7 @@ export class Duel {
     const was = this.room; this.room = r; this.you = you
     if (this.wish) { const game = this.wish; this.wish = null; if (r.host === you && r.set.game !== game) this.net.say({ t: 'set', set: { game } }) }
     if ((r.phase === 'loading' || r.phase === 'play') && !(MATCH && MATCH.code === r.code && MATCH.round === r.round)) { // off to the right water, with match tackle
-      if (this.going) return; this.going = true; clearInterval(this.tick); this.panel(el('h1', '', 'Heading out'), el('p', 'note', `${PLACES[r.set.place].name}, ${PRESETS[r.set.tod].label.toLowerCase()}, ${r.set.mins} minutes.`))
+      if (this.going) return; this.going = true; clearInterval(this.tick); this.panel(el('h1', '', 'Heading out'), el('p', 'note', `${PLACES[r.set.place].full}, ${PRESETS[r.set.tod].label.toLowerCase()}, ${r.set.mins} minutes.`))
       if (setMatch({ code: r.code, round: r.round, set: r.set, seat: you })) setTimeout(() => location.replace(location.pathname + (this.dev ? '?dev=2' : '')), 500); else this.panel(el('p', 'note', 'This browser is blocking storage, which matches need. Turn off private browsing and try again.')); return
     }
     if (this.on && this.ready && MATCH.round === r.round && !r.seats[you].loaded && (r.phase === 'loading' || r.phase === 'play')) this.net.say({ t: 'loaded', round: r.round })
@@ -78,7 +78,7 @@ export class Duel {
     const open = inn.length < 8 ? [el('div', 'seat open', el('b', '', inn.length > 1 ? `Room for ${8 - inn.length} more` : 'Waiting for a rival'), el('span', '', 'Send them the link or code'))] : []
     const s = this.panel(el('div', 'top', el('div', 'codebox', el('span', '', 'Match code'), el('b', '', r.code)), share), el('div', 'seats', ...inn.map(seat), ...open),
       pick('Tournament', 'game', Object.entries(GAMES).map(([k, G]) => [k, [G.name, G.tag]])), pick('Length', 'mins', MINUTES.map(m => [m, [`${m} min`, m === 5 ? 'quick' : m === 10 ? 'standard' : 'long']])),
-      pick('Course', 'place', Object.entries(PLACES).map(([k, p]) => [k, [p.name, p.fish]])), pick('Time of day', 'tod', Object.entries(PRESETS).map(([k, p]) => [k, [p.label, p.clock]])), el('p', 'same', 'Same tackle for everyone, matched to the course.'),
+      pick('Course', 'place', Object.entries(PLACES).map(([k, p]) => [k, [p.full, p.fish]])), pick('Time of day', 'tod', Object.entries(PRESETS).map(([k, p]) => [k, [p.label, p.clock]])), el('p', 'same', 'Same tackle for everyone, matched to the course.'),
       el('p', 'note', !up ? 'Connection lost. Reconnecting...' : (host ? 'You are hosting, so these choices are yours. ' : `${hn} is hosting and makes these choices. `) + (r.goAt ? 'Anyone with the code can join until the clock runs out.' : 'Once someone joins, others have one minute to get in.')))
     const count = el('div', 'count'), go = btn('pay go', 'Start now', () => this.net?.say({ t: 'start' })); go.disabled = here < 2 || !up; this.box.append(el('div', 'row end', count, ...(host ? [go] : []))); s.scrollTop = top
     const tick = () => { const left = r.goAt && this.net ? r.goAt - this.net.now() : 0, t = !r.goAt ? 'Waiting for a rival' : left > 0 ? `Starts in ${clock(left)}` : 'Starting...'; if (count.textContent !== t) count.textContent = t }

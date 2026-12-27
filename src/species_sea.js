@@ -10,10 +10,10 @@ export const SPECIES = {
   blacktip: { name: 'Blacktip Shark', len: [36, 84], lb: l => .00030 * l ** 3, h: 1, w: 1, l: 1, pull: 1.1, price: 8, rarity: .9, depth: [.4, 5], spots: { flats: 2, wreck: 1.6, bank: 1.6, reef: .7, drop: .5 }, bio: 'Spins clean out of the water. Tagged and let go.', jumps: 1.2, shark: 1 },
   hammer: { name: 'Great Hammerhead', len: [78, 165], lb: l => .00018 * l ** 3, h: 1, w: 1, l: 1, pull: 1.32, price: 6.5, rarity: .9, depth: [.4, 7], spots: { bank: 3.4, canyon: .5, wreck: .3 }, bio: 'Wide head, tall fin, long memory. Tagged and let go.', shark: 1, second: 1 },
   white: { name: 'Great White Shark', len: [96, 200], lb: l => .00033 * l ** 3, h: 1, w: 1, l: 1, pull: 1.5, price: 5.5, rarity: .8, depth: [.5, 8], spots: { bank: 2.6 }, bio: 'You are going to need a bigger rod. Tagged and let go.', jumps: .8, shark: 1, second: 1 },
-  tile: { name: 'Golden Tilefish', len: [16, 44], lb: l => .00055 * l ** 3, h: 1, w: 1, l: 1, pull: .7, price: 13, rarity: 1.6, depth: [26, 78], deep: 1, spots: { canyon: 2, drop: 1.2, open: .9 }, bio: 'Digs its burrow in the mud, far below the light.' },
-  sword: { name: 'Swordfish', len: [66, 150], lb: l => .00019 * l ** 3, h: 1, w: 1, l: 1, pull: 1.3, price: 11, rarity: .8, depth: [30, 80], deep: 1, spots: { canyon: 1.6, drop: .4, open: .35 }, bio: 'Hunts the deep by day. Every captain wants just one.', jumps: .8, second: 1 },
-  sixgill: { name: 'Sixgill Shark', len: [90, 186], lb: l => .00028 * l ** 3, h: 1, w: 1, l: 1, pull: 1.15, price: 7, rarity: .6, depth: [32, 150], deep: 1, spots: { canyon: 1, trench: .7, open: .25 }, bio: 'Older than the dinosaurs, and in no hurry. Tagged and let go.', shark: 1, second: 1 },
-  gsquid: { name: 'Giant Squid', len: [228, 516], lb: l => .0000050 * l ** 3, h: 1, w: 1, l: 1, pull: 1.4, price: 22, rarity: .8, depth: [62, 150], deep: 1, squid: 1, spots: { trench: 3.4, canyon: .35, open: .05 }, bio: 'Eyes the size of dinner plates. Sailors called it the Kraken.', second: 1 },
+  tile: { name: 'Golden Tilefish', len: [16, 44], lb: l => .00055 * l ** 3, h: 1, w: 1, l: 1, pull: .7, price: 13, rarity: 1.6, depth: [80, 400], deep: 1, spots: { canyon: 2, drop: 1.2, open: .9 }, bio: 'Digs its burrow in the mud, far below the light.' },
+  sword: { name: 'Swordfish', len: [66, 150], lb: l => .00019 * l ** 3, h: 1, w: 1, l: 1, pull: 1.3, price: 11, rarity: .8, depth: [180, 700], deep: 1, spots: { canyon: 1.6, drop: .4, open: .35 }, bio: 'Hunts the deep by day. Every captain wants just one.', jumps: .8, second: 1 },
+  sixgill: { name: 'Sixgill Shark', len: [90, 186], lb: l => .00028 * l ** 3, h: 1, w: 1, l: 1, pull: 1.15, price: 7, rarity: .6, depth: [90, 900], deep: 1, spots: { canyon: 1, trench: .7, open: .25 }, bio: 'Older than the dinosaurs, and in no hurry. Tagged and let go.', shark: 1, second: 1 },
+  gsquid: { name: 'Giant Squid', len: [228, 516], lb: l => .0000050 * l ** 3, h: 1, w: 1, l: 1, pull: 1.4, price: 22, rarity: .8, depth: [300, 1250], deep: 1, squid: 1, spots: { trench: 3.4, canyon: .35, open: .05 }, bio: 'Eyes the size of dinner plates. Sailors called it the Kraken.', second: 1 },
 }
 export const LEGEND = { sp: 'white', name: 'The Duchess', len: 228, spot: 'bank', pay: 3000, on: ['bonito', 'tunahead'] }
 export const TACKLE = [
@@ -27,7 +27,7 @@ export const TACKLE = [
   { id: 'vjig', name: 'Slow-Pitch Jig', kind: 'Lure', price: 45, up: 90, run: 14, mode: 'bottom', aff: { grouper: 1.5, snapper: 1.4, tuna: .8, cuda: .4, tile: 1.4, sword: .5 }, tip: 'Drop it to the bottom and work it up.' },
   { id: 'gtpop', name: 'Bluewater Popper', kind: 'Lure', price: 60, up: 160, min: 5, run: 0, mode: 'top', aff: { tuna: 1.4, mahi: 1.2, cuda: 1.2, sail: .6, blacktip: .7 }, low: 1, tip: 'Loud and splashy. Watch for the explosion.' },
   { id: 'plug', name: 'Diving Plug', kind: 'Lure', price: 85, up: 330, min: 6, run: 4.2, mode: 'swim', aff: { tuna: 1.7, grouper: 1.1, cuda: 1, mahi: .8, sail: .5, marlin: .3 }, tip: 'Digs down fourteen feet and shakes. Tuna crusher.' },
-  { id: 'sqjig', name: 'Glowing Squid Jig', kind: 'Lure', price: 120, up: 900, min: 40, run: 99, mode: 'bottom', aff: { gsquid: 2.3, sword: .9, sixgill: .3 }, tip: 'Glows in the dark, with a crown of spikes. Drop it down Kraken Trench.' },
+  { id: 'sqjig', name: 'Glowing Squid Jig', kind: 'Lure', price: 120, up: 900, min: 40, run: 1300, mode: 'bottom', aff: { gsquid: 2.3, sword: .9, sixgill: .3 }, tip: 'Glows in the dark, with a crown of spikes. Drop it into the Santa Catalina Basin.' },
   { id: 'skirt', name: 'Marlin Skirt', kind: 'Lure', price: 150, up: 1000, min: 20, run: 1, mode: 'swim', aff: { marlin: 2.2, sail: 1.7, tuna: .8, mahi: .7 }, big: 1, tip: 'The classic billfish lure. Reel it fast.' },
 ]
 export const RODS = [
@@ -40,15 +40,15 @@ export const JOBS = [
   { t: 'Catch any ocean fish', n: 1, pay: 25, ok: () => 1 },
   { t: 'Catch 2 red snapper', n: 2, pay: 40, ok: c => c.sp === 'snapper' },
   { t: 'Catch a barracuda', n: 1, pay: 45, ok: c => c.sp === 'cuda' },
-  { t: 'Catch 2 mahi at the Weed Line', n: 2, pay: 90, ok: c => c.sp === 'mahi' && c.spot === 'weed' },
-  { t: 'Catch a grouper from the wreck', n: 1, pay: 100, ok: c => c.sp === 'grouper' && c.spot === 'wreck' },
+  { t: 'Catch 2 mahi at the Avalon Bank Paddies', n: 2, pay: 90, ok: c => c.sp === 'mahi' && c.spot === 'weed' },
+  { t: 'Catch a grouper from the wreck of the Valiant', n: 1, pay: 100, ok: c => c.sp === 'grouper' && c.spot === 'wreck' },
   { t: 'Tag a blacktip shark', n: 1, pay: 120, ok: c => c.sp === 'blacktip' },
   { t: 'Catch a 60 lb tuna or bigger', n: 1, pay: 180, ok: c => c.sp === 'tuna' && c.lb >= 60 },
   { t: 'Catch a sailfish', n: 1, pay: 200, ok: c => c.sp === 'sail' },
-  { t: 'Tag a hammerhead at Shark Bank', n: 1, pay: 300, ok: c => c.sp === 'hammer' },
+  { t: 'Tag a hammerhead at 14 Mile Bank', n: 1, pay: 300, ok: c => c.sp === 'hammer' },
   { t: 'Catch a blue marlin', n: 1, pay: 400, ok: c => c.sp === 'marlin' },
   { t: 'Tag a great white shark', n: 1, pay: 600, ok: c => c.sp === 'white' },
-  { t: 'Find The Duchess at Shark Bank', n: 1, pay: 2500, ok: c => c.legend },
+  { t: 'Find The Duchess at 14 Mile Bank', n: 1, pay: 2500, ok: c => c.legend },
   { t: 'Catch a golden tilefish with a deep weight', n: 1, pay: 150, ok: c => c.sp === 'tile' },
   { t: 'Catch a swordfish', n: 1, pay: 500, ok: c => c.sp === 'sword' },
   { t: 'Catch a giant squid', n: 1, pay: 800, ok: c => c.sp === 'gsquid' },

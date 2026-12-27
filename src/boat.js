@@ -2,7 +2,8 @@
 import * as THREE from 'three'
 import { Kit, at, rbox, loft, mats } from './build.js'
 import { canvasTex, clamp, lerp, smooth, damp } from './util.js'
-import { height, shore } from './lake.js'
+import { height } from './lake.js'
+import { Blocks } from './land.js'
 import { U } from './env.js'
 import { swell } from './sea.js'
 import { TANKBAIT } from './species.js'
@@ -20,10 +21,10 @@ export function hullTex(p, k = 1) {
   })
 }
 export class Boat {
-  constructor(scene, over, people) {
+  constructor(scene, over, people, blocks) {
     this.pos = new THREE.Vector3(0, 0, 214); this.h = Math.PI; this.v = 0; this.vh = 0; this.pitch = 0; this.roll = 0; this.bob = 0; this.steer = 0; this.thr = 0; this.ag = 0; this.agr = 0; this.frozen = false; this.hit = null; this.rocks = null
     this.g = new THREE.Group(); this.glass = new THREE.Group(); scene.add(this.g); over.add(this.glass)
-    this.hull(); this.fit(people); this.t = 0; this.blocks = []
+    this.hull(); this.fit(people); this.t = 0; this.blocks = blocks
   }
   hull() {
     const T = 34, rings = [], ringsL = [], bot = []
@@ -112,7 +113,7 @@ export class Boat {
     // shore + obstacle response
     let px = nx, pz = nz; if (!this.frozen) for (const o of [2.4, -2.2]) { const x = px + f.x * o, z = pz + f.z * o; if (height(x, z) > -.5) { const e = 3, gx = height(x + e, z) - height(x - e, z), gz = height(x, z + e) - height(x, z - e), l = Math.hypot(gx, gz) || 1; if (o * this.v > 0 && this.v > 5.5 && (gx * f.x + gz * f.z) / l * this.v > 3.2) this.hit = { x, z, rock: false }; const push = Math.min(.25, (height(x, z) + .5) * .8 + .04); px -= gx / l * push; pz -= gz / l * push; if (sp > 2) fx?.bump(sp); this.v *= Math.exp(-dt * 5) } }
     if (this.rocks && !this.frozen) for (const b of this.rocks(px, pz)) for (const o of [2.2, .6, -1.4]) { const x = px + f.x * o, z = pz + f.z * o, dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz), r = b.r + (o > 2 ? .45 : .95); if (d < r && d > .001) { if (this.v > 5.5 && -(dx * f.x + dz * f.z) / d * this.v > 3) this.hit = { x: b.x + dx / d * b.r, z: b.z + dz / d * b.r, rock: true }; px += dx / d * (r - d); pz += dz / d * (r - d); if (sp > 1.5) fx?.bump(sp * .7); this.v *= Math.exp(-dt * 7) } }
-    if (!this.frozen) for (const b of this.blocks) for (const o of [1.8, 0, -1.8]) { const x = px + f.x * o, z = pz + f.z * o; const cx = clamp(x, b.x0, b.x1), cz = clamp(z, b.z0, b.z1), d = Math.hypot(x - cx, z - cz), r = 1.25; if (d < r) { if (d < .001) { px += 0; pz -= .2 } else { px += (x - cx) / d * (r - d); pz += (z - cz) / d * (r - d) } if (sp > 2) fx?.bump(sp * .7); this.v *= Math.exp(-dt * 6) } }
+    if (!this.frozen) for (const b of this.blocks.near(px, pz)) for (const o of [1.8, 0, -1.8]) { const [ex, ez, d] = Blocks.to(b, px + f.x * o, pz + f.z * o), r = 1.25; if (d < r) { if (d < .001) { px -= f.x * .2; pz -= f.z * .2 } else { px += ex / d * (r - d); pz += ez / d * (r - d) } if (sp > 2) fx?.bump(sp * .7); this.v *= Math.exp(-dt * 6) } }
     this.pos.x = px; this.pos.z = pz
     const plane = smooth(5, 11, sp), hump = smooth(1.5, 5, sp) * (1 - plane)
     this.pitch = damp(this.pitch, -(hump * .115 + plane * .045 + clamp(acc * .012, -.05, .06)), 2.6, dt); this.roll = damp(this.roll, this.vh * (.10 + plane * .20), 3, dt)

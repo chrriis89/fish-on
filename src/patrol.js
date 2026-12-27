@@ -66,7 +66,7 @@ export class Duty {
   get busy() { return this.st !== 'idle' && this.st !== 'leave' }
   get(kind) { return this.b[kind] ||= new Patrol(this.scene, this.overScene, this.people, kind) }
   zone(x, z) { return NOWAKE.find(n => Math.hypot(x - n.x, z - n.z) < n.r) }
-  clear(x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 3); for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(x0, x1, t), z = lerp(z0, z1, t); if (depth(x, z) < 1.1 || this.boat.blocks.some(b => x > b.x0 - 2 && x < b.x1 + 2 && z > b.z0 - 2 && z < b.z1 + 2)) return false } return true }
+  clear(x0, z0, x1, z1) { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 3); for (let i = 0; i <= n; i++) { const t = i / n, x = lerp(x0, x1, t), z = lerp(z0, z1, t); if (depth(x, z) < 1.1 || this.boat.blocks.hits(x, z, 2)) return false } return true }
   // ---- called every frame
   update(dt, hud, tod) {
     this.hud = hud; const { boat } = this, P = boat.pos, sp = Math.abs(boat.v); this.t = (this.t || 0) + dt; this.cool = Math.max(0, this.cool - dt)

@@ -57,7 +57,15 @@ You start with $10 on the lake. Money comes only from catching fish. At first yo
 - The **ocean** opens for good the first time you hold $100.
 - The **Amazon River** opens for good once you have caught an ocean fish and hold $200 while on the ocean.
 
-Open the map and tap **Head to the bait shop** to go straight to Sully's without driving there.
+### The real places
+
+**Lake Norman, North Carolina** is true size: a five-mile square of the lower lake around Cornelius, from Playground Island down to Cowans Ford Dam. Shorelines, islands, houses, roads and docks sit where the maps have them, and McGuire Nuclear Station stands by the dam. Sully's is on the beach at Ramsey Creek Park. No open depth survey of the lake exists, so its depths are an estimate built from the old Catawba River channel. Where maps lack private docks, the game adds them in front of the houses.
+
+**Dana Point, California** starts at Dana Wharf inside Dana Point Harbor and runs out to Catalina and San Clemente Island. The harbor, Avalon and Pyramid Cove are true size. The open sea between them is drawn in to about a fourteenth of its length so a crossing takes minutes, but every depth is the real one for that spot. Named waters are real too: 14 Mile Bank, the Slide, Farnsworth Bank, the Catalina Escarpment, the Santa Catalina Basin, the San Pedro Basin, the San Diego Trough, and Crespi, Emery and Thirtymile. Sully's has two shops here, on Dana Wharf and in Avalon.
+
+Both are drawn with north up on the map. Tap a gold ring and **Run there now** to skip the drive. Buildings are the real footprints with simplified fronts. The fish are the game's own mix, not a survey of what lives there.
+
+Open the map and tap **Head to the bait shop** to go straight to Sully's without driving there. With two shops, it takes you to the nearer one unless you tap the other first.
 
 ### Live bait and the bait tank
 The tank on the back deck holds 12 fish you caught yourself, and they swim in it while you drive.
@@ -70,7 +78,7 @@ Each place has its own bait, lures, rods and jobs; cash, the license, line, sink
 
 ## Where fish bite
 
-Fish bite anywhere that is at least 3 ft deep. The gold rings are simply the best spots. Any sinker, chosen at the top of the tackle box, takes your bait all the way to the bottom: 1 oz is free and slow, 8 oz is quick to 100 ft, and the 3 lb lead drops like a stone. Some fish, such as lake trout, sturgeon, golden tilefish, swordfish and sixgill sharks, live only down deep. **Giant squid** live in Kraken Trench, 460 ft down in the ocean's north-west corner.
+Fish bite anywhere that is at least 3 ft deep. The gold rings are simply the best spots. Any sinker, chosen at the top of the tackle box, takes your bait all the way to the bottom: 1 oz is free and slow, 8 oz is quick to 100 ft, and the 3 lb lead drops like a stone. Some fish, such as lake trout, sturgeon, golden tilefish, swordfish and sixgill sharks, live only down deep. **Giant squid** live in the Santa Catalina Basin, about 3,900 ft down between the two islands. The 3 lb lead gets there in half a minute.
 
 ## Line
 
@@ -84,18 +92,20 @@ npx vite          # development
 npx vite build    # writes dist/, which can be hosted anywhere as static files
 ```
 
-`tools/play.mjs` drives the game headlessly and takes screenshots; set `PLACE=lake`, `ocean` or `amazon`. `tools/bake/` holds the scripts that made the textures and models.
+`tools/play.mjs` drives the game headlessly and takes screenshots; set `PLACE=lake`, `ocean` or `amazon`. `tools/bake/` holds the scripts that made the textures, models and map data (`places.py`).
 
 To update the public page, build and push the contents of `dist/` to the `gh-pages` branch.
 
 ## Layout
 
-`lake.js` terrain and fishing spots · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` palms and reef · `seafish.js`, `newfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
+`boot.js` start-up and loading · `geo.js` reads the packed map data · `lake.js` depths, heights and fishing spots · `land.js` terrain tiles, houses and distant trees · `moor.js` docks and moored boats · `landmarks.js` the dam, power station, Casino and beacons · `chart.js` map drawing · `world.js` forest and plants · `jungle.js` Amazon plants · `tropics.js` California kelp, rock and palms · `seafish.js`, `newfish.js` modelled fish · `life.js` birds and animals · `water.js` reflections and ripples · `post.js` bloom, sun rays, colour ·
 `boat.js` · `structures.js` docks and shop · `fish.js` schools and appetite · `species.js`, `species_sea.js`, `species_amazon.js` fish, lure, rod and job data ·
 `fishing.js` cast, bite and fight · `lurecam.js` underwater view · `ui.js` controls, map, sonar, shop · `duel.js` multiplayer tournaments, `net.js` its connection, `kit.js` its tackle, `score.js` its points, `fleet.js` the rivals' boats · `audio.js` sound
 
 ## Credits
 
+- Shorelines, buildings, piers and land use: © OpenStreetMap contributors and Overture Maps Foundation (ODbL). The packed map files in `public/data` (`norman.json`, `socal.json`) are available under the same license
+- Seafloor: NOAA National Bathymetric Source. Land heights: USGS 3DEP and the 2011 California topobathy lidar. Not for navigation
 - Plants, rocks and ground scans: Poly Haven (CC0), by way of the Babylon.js asset library
 - Bark: ambientCG (CC0)
 - Fish body based on Barramundi Fish, Microsoft, Khronos glTF sample assets (CC0)

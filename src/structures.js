@@ -1,16 +1,17 @@
 // Docks, Sully's bait shop, the cabins.
 import * as THREE from 'three'
 import { Kit, at, wbox, rbox, loft } from './build.js'
-import { height, depth, CABINS, NOWAKE } from './lake.js'
+import { height as ground, depth, CABINS, NOWAKE, SHOPS, REAL } from './lake.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { canvasTex, rng, lerp } from './util.js'
-import { patch, U } from './env.js'
+import { patch } from './env.js'
 import { SEA, AMZ } from './place.js'
-import { swell } from './sea.js'
+import { landmarks, BUOYS } from './landmarks.js'
 const R = rng(31)
 const tone = (a, b) => new THREE.Color().setHSL(.08 + R.range(-.02, .02), R.range(.05, .22), R.range(a, b))
 const v3 = (x, y, z) => new THREE.Vector3(x, y, z)
 export const DECK_Y = .72
+let height = ground // while a shop is being built this reads the ground under it, in the shop's own frame
 
 function dock(k, x0, z0, x1, z1, w, y = DECK_Y, lights) { // planked dock along a line
   const L = Math.hypot(x1 - x0, z1 - z0), a = Math.atan2(x1 - x0, z1 - z0), n = Math.floor(L / .21), M = new THREE.Matrix4().makeTranslation(x0, 0, z0).multiply(new THREE.Matrix4().makeRotationY(a))
@@ -45,11 +46,12 @@ function house(k, { x, z, w, d, h, ry = 0, wall = 0x7d8f86, trim = 0xe9e0cc, roo
 function sign(w, h, draw, x, y, z, ry = 0) { const t = canvasTex(1024, Math.round(1024 * h / w), draw); const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), patch(new THREE.MeshStandardMaterial({ map: t, roughness: .7, envMapIntensity: .5 }), { key: 'sign', fe: 'outgoingLight+=diffuseColor.rgb*.35;' })); m.position.set(x, y, z); m.rotation.y = ry; return m }
 export function chair(k, x, y, z, ry, c) { const M = at(x, y, z, 0, ry); const p = (g, m) => k.add('wood', g, new THREE.Color(c).multiplyScalar(1.7), M.clone().multiply(m)); for (let i = 0; i < 5; i++) p(wbox(.11, .85 - Math.abs(i - 2) * .06, .025, .5), at((i - 2) * .125, .62, -.24, -.32)); for (let i = 0; i < 5; i++) p(wbox(.62, .025, .1, .5), at(0, .34 + i * .018, -.18 + i * .115)); for (const s of [-1, 1]) { p(wbox(.13, .03, .72, .5), at(s * .37, .56, .02)); p(wbox(.07, .56, .1, .5), at(s * .35, .28, .3)); p(wbox(.06, .1, .85, .5), at(s * .3, .24, -.08, .16)) } }
 
-export function buildStructures(scene, boat) {
-  const k = new Kit(), blocks = boat.blocks, extra = new THREE.Group()
+// Sully's: the same shop wherever you find it, turned to face its own water
+function shop(S, scene, blocks) {
+  const k = new Kit(), extra = new THREE.Group(); height = (x, z) => ground(...S.out(x, z))
   // ---- main dock: runs out from the shop, T-head
   dock(k, 0, 262, 0, 226, 2.6, DECK_Y, true); dock(k, -8.5, 226, 8.5, 226, 2.4, DECK_Y - .001); dock(k, 13, 254, 13, 236, 1.7, DECK_Y - .1)
-  blocks.push({ x0: -1.4, x1: 1.4, z0: 226, z1: 262 }, { x0: -8.5, x1: 8.5, z0: 224.8, z1: 227.2 }, { x0: 12.1, x1: 13.9, z0: 236, z1: 254 })
+  blocks.rect(-1.4, 1.4, 226, 262, S); blocks.rect(-8.5, 8.5, 224.8, 227.2, S); blocks.rect(12.1, 13.9, 236, 254, S)
   const Y = Math.max(height(0, 268), 1.0) + .25
   dock(k, 0, 266.2, 0, 261, 2.6, DECK_Y + .16)
   house(k, { x: 0, z: 270, w: 10.5, d: 6.4, h: 3.1, ry: Math.PI, wall: AMZ ? 0x8a6636 : 0x5f8078, trim: AMZ ? 0xd9c08a : 0xefe6d0, roof: AMZ ? 0xf0c878 : 0xb7b3ac, y: Y, porch: 3, door: 0xa03320, chimney: true })
@@ -75,25 +77,23 @@ export function buildStructures(scene, boat) {
   // flag
   k.rod('paint', [8.2, DECK_Y - .5, 225.6], [8.2, DECK_Y + 4.6, 225.6], .035, .025, 0xe8e4da); k.add('metal', new THREE.SphereGeometry(.06, 10, 8), 0xd9ae4a, at(8.2, DECK_Y + 4.65, 225.6))
   const fg = new THREE.PlaneGeometry(1.5, .85, 16, 6); fg.translate(.75, 0, 0); const flag = new THREE.Mesh(fg, patch(new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, map: canvasTex(256, 144, (g, w, h) => { g.fillStyle = '#17505a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f6c25b'; g.fillRect(0, h * .78, w, h * .08); g.fillStyle = '#f5ecd6'; g.beginPath(); g.ellipse(118, 58, 52, 22, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(160, 58); g.lineTo(204, 30); g.lineTo(194, 58); g.lineTo(204, 86); g.fill(); g.fillStyle = '#17505a'; g.beginPath(); g.arc(88, 52, 5, 0, 7); g.fill() }) }), { key: 'flag', vp: 'uniform float uTime;', v: 'transformed.z+=sin(position.x*4.5-uTime*5.)*.10*position.x;transformed.y+=sin(position.x*3.-uTime*4.)*.03*position.x;' })); flag.position.set(8.2, DECK_Y + 4.1, 225.6); flag.rotation.y = .5; flag.castShadow = true; extra.add(flag)
+  height = ground; const g = k.group(); g.add(extra); g.rotation.y = S.ry; g.position.set(S.x - 226 * S.s, 0, S.z - 226 * S.c); scene.add(g); g.updateMatrixWorld(true); return { shopY: Y, FZ }
+}
+
+export function buildStructures(scene, boat, world) {
+  const blocks = boat.blocks, at_ = {}; for (const S of SHOPS) at_[S.id] = shop(S, scene, blocks)
+  const k = new Kit(), extra = new THREE.Group()
   // ---- cabins on the east shore
-  const pal = AMZ ? [[0x7a5a34, 0xb99a62, 0xe8c070], [0x2f7f86, 0xe8dcc0, 0xdcb468], [0xa8482c, 0xe8d8b0, 0xe8c070]] : [[0x8a4a34, 0xefe6d0, 0x9f9a92], [0x5a6f52, 0xe8dcc0, 0x8f8a80], [0x46606e, 0xf0e8d6, 0xa39a8c]]
-  CABINS.forEach(([x, z], i) => { dock(k, x + 5, z, x - 13, z, 2.0, DECK_Y - .08, i === 1); dock(k, x - 12.2, z - 3.4, x - 12.2, z + 3.4, 1.9, DECK_Y - .081); blocks.push({ x0: x - 13, x1: x + 5, z0: z - 1, z1: z + 1 }, { x0: x - 13.2, x1: x - 11.2, z0: z - 3.4, z1: z + 3.4 }); const yy = height(x + 17, z) + (AMZ ? 2.1 : .7); house(k, { x: x + 17, z, w: 8, d: 6, h: 2.8, ry: -Math.PI / 2, wall: pal[i][0], trim: pal[i][1], roof: pal[i][2], y: yy, porch: 2.2, windows: 1, chimney: !AMZ, stilts: AMZ }); chair(k, x - 12.4, DECK_Y - .08, z + 2.2, -Math.PI / 2 - .2, [0xc8472a, 0x2f7f86, 0xe2b04a][i])
+  const pal = [[0x7a5a34, 0xb99a62, 0xe8c070], [0x2f7f86, 0xe8dcc0, 0xdcb468], [0xa8482c, 0xe8d8b0, 0xe8c070]]
+  CABINS.forEach(([x, z], i) => { dock(k, x + 5, z, x - 13, z, 2.0, DECK_Y - .08, i === 1); dock(k, x - 12.2, z - 3.4, x - 12.2, z + 3.4, 1.9, DECK_Y - .081); blocks.rect(x - 13, x + 5, z - 1, z + 1); blocks.rect(x - 13.2, x - 11.2, z - 3.4, z + 3.4); const yy = height(x + 17, z) + (AMZ ? 2.1 : .7); house(k, { x: x + 17, z, w: 8, d: 6, h: 2.8, ry: -Math.PI / 2, wall: pal[i][0], trim: pal[i][1], roof: pal[i][2], y: yy, porch: 2.2, windows: 1, chimney: !AMZ, stilts: AMZ }); chair(k, x - 12.4, DECK_Y - .08, z + 2.2, -Math.PI / 2 - .2, [0xc8472a, 0x2f7f86, 0xe2b04a][i])
     // canoe pulled up beside the dock
     const c = []; for (let a = 0; a <= 16; a++) { const t = a / 16 * 2 - 1, w = .42 * (1 - Math.pow(Math.abs(t), 2.4)), r = []; for (let b = 0; b <= 10; b++) { const s = b / 10 * Math.PI; r.push([-Math.cos(s) * w, -Math.sin(s) * .34 * (1 - Math.pow(Math.abs(t), 6)) + Math.pow(Math.abs(t), 4) * .16, t * 2.3]) } c.push(r) } const cg = loft(c); cg.computeVertexNormals(); const M = at(x + 1.5, height(x + 1.5, z + 3) + .42, z + 3, .1, 1.3, .15); k.add('gloss', cg, [0x9c2a18, 0x2d5a3a, 0x24506a][i], M); const ci = cg.clone(); ci.index.array.reverse(); ci.scale(.97, .95, .98); ci.computeVertexNormals(); k.add('wood', ci, 0xcaa878, M) })
   // navigation buoys
-  for (const [x, z, c] of (SEA ? [[-24, 172, 0xc22d1c], [30, 172, 0x1f7a44], [-34, 128, 0xc22d1c], [38, 128, 0x1f7a44]] : AMZ ? [[-20, 160, 0xc22d1c], [22, 160, 0x1f7a44], [-215, 20, 0xc22d1c], [235, 0, 0x1f7a44]] : [[-20, 150, 0xc22d1c], [22, 150, 0x1f7a44], [-150, 40, 0xc22d1c], [165, 100, 0x1f7a44], [-110, -150, 0xd98b1f]])) { k.add('gloss', new THREE.CylinderGeometry(.18, .30, .9, 16), c, at(x, .35, z, .06, 0, .05)); k.add('gloss', new THREE.CylinderGeometry(.46, .46, .22, 20), 0xf1ece0, at(x, .02, z)); k.add('glow', new THREE.SphereGeometry(.07, 10, 8), c, at(x + .04, .86, z)) }
+  for (const [x, z, c] of (REAL ? BUOYS : [[-20, 160, 0xc22d1c], [22, 160, 0x1f7a44], [-215, 20, 0xc22d1c], [235, 0, 0x1f7a44]])) { k.add('gloss', new THREE.CylinderGeometry(.18, .30, .9, 16), c, at(x, .35, z, .06, 0, .05)); k.add('gloss', new THREE.CylinderGeometry(.46, .46, .22, 20), 0xf1ece0, at(x, .02, z)); k.add('glow', new THREE.SphereGeometry(.07, 10, 8), c, at(x + .04, .86, z)) }
   // no-wake buoys: white cans with the orange ring, spaced around each slow zone
   { const gs = [], n0 = new THREE.CylinderGeometry(.27, .27, 1.15, 28, 1, true); for (const z of NOWAKE) { const n = Math.round(z.r / 4.2); for (let i = 0; i < n; i++) { const a = (i + .5) / n * 6.283, x = z.x + Math.sin(a) * z.r, q = z.z + Math.cos(a) * z.r; if (depth(x, q) < .9) continue; const M = at(x, .52, q, R.range(-.06, .06), Math.atan2(x - z.x, q - z.z) + Math.PI / 2, R.range(-.06, .06)); gs.push(n0.clone().applyMatrix4(M)); k.add('gloss', new THREE.SphereGeometry(.27, 24, 8, 0, 6.2832, 0, 1.571).scale(1, .35, 1), 0xf4f1e6, M.clone().multiply(at(0, .575, 0))); k.add('gloss', new THREE.TorusGeometry(.30, .10, 10, 28).rotateX(1.571), 0xf4f1e6, M.clone().multiply(at(0, -.50, 0))) } }
     const t = canvasTex(1024, 512, (g, w, h) => { g.fillStyle = '#f6f3ea'; g.fillRect(0, 0, w, h); g.fillStyle = '#ee6a17'; g.fillRect(0, 26, w, 42); g.fillRect(0, h - 70, w, 42); g.textAlign = 'center'; g.textBaseline = 'middle'; for (const x of [256, 768]) { g.strokeStyle = '#ee6a17'; g.lineWidth = 24; g.beginPath(); g.ellipse(x, 196, 116, 104, 0, 0, 7); g.stroke(); g.fillStyle = '#15181a'; g.font = '700 84px "Barlow Condensed",sans-serif'; g.fillText('8', x, 176); g.font = '700 42px "Barlow Condensed",sans-serif'; g.fillText('MPH', x, 236); g.font = '700 96px "Barlow Condensed",sans-serif'; g.fillText('NO WAKE', x, 374) } })
     const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ map: t, roughness: .4 })); m.castShadow = true; extra.add(m) }
-  // sloops riding at anchor in the harbour
-  const floats = []; if (SEA) for (const [x, z, ry, c, s] of [[-44, 214, .5, 0xf4f1ea, 1], [-62, 196, .9, 0x1d3f5c, 1.15], [40, 208, -.5, 0x8f2418, .92], [-30, 190, .3, 0xf0e6cc, .85]]) {
-    const q = new Kit(), L = 8.6, rs = []; for (let i = 0; i <= 26; i++) { const t = i / 26, w = 1.35 * Math.pow(Math.sin(Math.PI * Math.min(1, t * .80 + .16)), .75) * (1 - Math.pow(t, 9)), y1 = .95 + .32 * Math.pow(Math.abs(t - .42) * 1.7, 2), y0 = -.55 + .75 * Math.pow(Math.max(0, t - .72) / .28, 2), r = []; for (let j = 0; j <= 16; j++) { const a = j / 16 * 2 - 1, e = Math.abs(a); r.push([Math.sign(a) * w * Math.pow(e, .42), y0 + (y1 - y0) * Math.pow(e, 2.0), (t - .42) * L]) } rs.push(r) }
-    q.add('gloss', loft(rs), c); const dk = rs.map(r => { const a = r[0], b = r[16]; return [0, .5, 1].map(u => [lerp(b[0], a[0], u) * .97, a[1] - .05 + .05 * Math.sin(u * 3.14), a[2]]) }); q.add('wood', loft(dk), 0xe0c79a)
-    q.add('gloss', rbox(1.35, .52, 3.0, .16, 4), 0xf6f3ea, at(0, 1.18, .15)); q.add('gloss', rbox(1.38, .16, 2.1, .05), 0x16222a, at(0, 1.24, .25)); q.add('leather', rbox(1.5, .34, 1.5, .10), 0xb9854c, at(0, .98, -2.2)); q.rod('metal', [0, .9, .9], [0, 10.8, .9], .075, .05, 0xe6e8ea, 12); q.rod('metal', [0, 2.2, .9], [0, 2.1, -2.9], .05, .045, 0xe6e8ea, 10); q.add('leather', new THREE.CapsuleGeometry(.16, 3.3, 6, 14).rotateX(1.571), 0x1f4e6e, at(0, 2.36, -1.0)); q.rod('metal', [-.75, 6.6, .9], [.75, 6.6, .9], .02, .02, 0xd0d3d6)
-    for (const p of [[0, .98, 4.9], [0, 1.05, -3.5], [1.2, 1.0, .7], [-1.2, 1.0, .7]]) q.rod('metal', [0, 10.7, .9], p, .008, .008, 0xb9bdc2, 5); for (const u of [-1, 1]) q.tube('metal', [[u * .18, 1.65, 4.7], [u * .9, 1.62, 2.6], [u * 1.3, 1.6, 0], [u * 1.05, 1.68, -3.2]], .014, 0xd8dbde, 20, 5)
-    const o = q.group(); o.scale.setScalar(s); o.position.set(x, 0, z); o.rotation.order = 'YXZ'; o.rotation.y = ry; scene.add(o); floats.push({ o, ry, s }); const e = 3.2; blocks.push({ x0: x - Math.abs(Math.sin(ry)) * e - .4, x1: x + Math.abs(Math.sin(ry)) * e + .4, z0: z - Math.abs(Math.cos(ry)) * e, z1: z + Math.abs(Math.cos(ry)) * e })
-  }
-  const update = t => { for (const f of floats) { const p = f.o.position, w = swell(p.x, p.z); p.y = w.y * .8; f.o.rotation.set(w.p(f.ry) * .8 + Math.sin(t * .8 + p.x) * .012, f.ry + Math.sin(t * .13 + p.z) * .10, w.r(f.ry) + Math.sin(t * 1.05 + p.z) * .035) } }
-  const g = k.group(); scene.add(g, extra); return { shopY: Y, FZ, update }
+  const marks = REAL ? landmarks(scene, world, blocks) : null
+  scene.add(k.group(), extra); return { shops: at_, update: t => marks?.update(t) }
 }

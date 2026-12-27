@@ -1,5 +1,4 @@
 import '@fontsource/barlow/latin-500.css'; import '@fontsource/barlow/latin-600.css'; import '@fontsource/barlow-condensed/latin-600.css'; import '@fontsource/barlow-condensed/latin-700.css'; import '@fontsource/oleo-script-swash-caps/latin-700.css'
-import './style.css'
 import * as THREE from 'three'
 import { texturesReady, progress, clamp, lerp, damp, wrapPi, data } from './util.js'
 import { loadModels } from './models.js'
@@ -19,7 +18,8 @@ import { UI } from './ui.js'
 import { TACKLE, SABIKI, TANKBAIT, BAITS, WEIGHTS, LINES, LN, JOBS, START_CASH, SHALLOW, AMAZON_AT } from './species.js'
 import { lureModel } from './lures.js'
 import { engine, dragSound, sfx, mute, suspend, initAudio } from './audio.js'
-import { height, depth } from './lake.js'
+import { height, depth, SHOPS, REAL, X0, Z0, SIZE, shopNear, spotAt } from './lake.js'
+import { Blocks } from './land.js'
 import { Duty } from './patrol.js'
 import { SEA, AMZ, PLACE, PLACES, MATCH, readSave, writeSave } from './place.js'
 import { Duel } from './duel.js'
@@ -28,7 +28,6 @@ import { seaY } from './sea.js'
 import { OCEAN_AT } from './species.js'
 
 const root = document.getElementById('ui'), dev = new URLSearchParams(location.search).has('dev'), dev2 = new URLSearchParams(location.search).get('dev') === '2'
-root.innerHTML = `<div id="load"><div class="logo">Fish On!</div><div class="bar"><i></i></div><p>Getting the gear</p></div>`
 const loadEl = document.getElementById('load'), bar = loadEl.querySelector('i'); progress.cb = (a, b) => { grow(38 + 52 * a / b) }
 // Name each step and give the browser a moment to show it, so a stall can be seen and reported.
 let at = 4; const grow = v => { at = Math.max(at, v); bar.style.width = at + '%' }
@@ -57,15 +56,16 @@ const owed = (save.well || []).reduce((a, f) => a + f.pay, 0), owedN = (save.wel
 async function start() {
   const canvas = document.getElementById('gl'); const r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false }); r.autoClear = false; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.info.autoReset = false
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); root.append(loadEl); loadEl.style.opacity = 1; fail('Your device paused the graphics. Reload to keep fishing.') })
-  const scene = new THREE.Scene(), over = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 2, .06, 2400); cam.layers.enable(1); scene.add(cam)
+  const scene = new THREE.Scene(), over = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 2, .06, AMZ ? 2400 : 9000); cam.layers.enable(1); scene.add(cam)
   // fonts are nice to have: never let them hold up the game
   const font = f => Promise.race([Promise.resolve(document.fonts?.load(f)).catch(() => {}), new Promise(r => setTimeout(r, 3000))])
   const [people, lo] = await Promise.all([data('./data/people.json'), data('./data/fishlo.json'), loadModels(), font('700 40px "Oleo Script Swash Caps"'), font('700 40px "Barlow Condensed"'), font('600 20px "Barlow Condensed"')]); setLo(lo)
-  await stage(SEA ? 'Raising the islands' : AMZ ? 'Growing the jungle' : 'Planting the forest', 12)
+  await stage(SEA ? 'Raising Catalina' : AMZ ? 'Growing the jungle' : 'Planting the shoreline', 12)
   const env = new Env(r, scene), world = new World(scene); await stage(SEA ? 'Filling the ocean' : AMZ ? 'Filling the river' : 'Filling the lake', 20); const rip = new Ripples(r), water = new Water(r, rip), pipe = new Pipeline(r); over.add(water.mesh); water.onMirror = on => world.mirror(on)
+  let shop = SHOPS[0] // the bait shop we are at, or were last
   over.add(new THREE.HemisphereLight(0xffffff, 0x99aabb, 1.2)); const oSun = new THREE.DirectionalLight(0xffffff, 1); over.add(oSun)
   await stage('Launching the boat', 26)
-  const boat = new Boat(scene, over, people); const place = buildStructures(scene, boat); const moor = () => { boat.pos.set(-5.2, 0, 221.2); boat.h = -Math.PI / 2 - .12; boat.v = boat.vh = boat.thr = boat.steer = 0; boat.hit = null }; moor(); if (MATCH?.seat) { const s = MATCH.seat % 2 ? 1 : -1; boat.pos.set(5.2 * s, 0, 221.2 - 5 * (MATCH.seat >> 1)); boat.h = s * (Math.PI / 2 + .12) } // side by side off the end of the dock
+  const boat = new Boat(scene, over, people, world.land ? world.land.blocks : new Blocks()); const place = buildStructures(scene, boat, world); const berth = (x, z, h) => { const [a, b] = shop.out(x, z); boat.pos.set(a, 0, b); boat.h = h + shop.ry }; const moor = () => { berth(-5.2, 221.2, -Math.PI / 2 - .12); boat.v = boat.vh = boat.thr = boat.steer = 0; boat.hit = null }; moor(); if (MATCH?.seat) { const s = MATCH.seat % 2 ? 1 : -1; berth(5.2 * s, 221.2 - 5 * (MATCH.seat >> 1), s * (Math.PI / 2 + .12)) } // side by side off the end of the dock
   await stage('Stocking the fish', 32)
   const school = new School(scene), fx = new FX(over, rip), line = new Line(over)
   const on = {}, G = { scene, over, cam, boat, school, fx, line, save, world, env, canvas, persist, on }
@@ -99,14 +99,20 @@ async function start() {
   on.time = async k => { root.append(fade); fade.style.opacity = 1; await new Promise(r => setTimeout(r, 450)); await setTime(k); fade.style.opacity = 0; setTimeout(() => fade.remove(), 600) }
   on.shop = () => { if (MATCH) return; hud.mode = 'shop'; shopT = 0; engine(0, 0); hud.refresh(); hud.openShop(); hud.onClose = () => { hud.mode = 'drive'; hud.refresh() } }
   // straight to the bait shop from the map: tie up at Sully's dock and walk in
-  let heading = false; on.toShop = async () => {
+  let heading = false; on.toShop = async to => {
     if (heading || MATCH) return; heading = true; hud.closeSheet(); hud.busy = true; hud.refresh(); root.append(fade); void fade.offsetWidth; fade.style.opacity = 1; await new Promise(r => setTimeout(r, 480))
-    if (hud.mode === 'fish') fishing.exit(); moor(); chase.yaw = boat.h; chase.off = 0; hud.way = null; hud.busy = false; on.shop(); cut.m = 'shop'; cut.t = 1; fade.style.opacity = 0; setTimeout(() => fade.remove(), 600); heading = false
+    if (hud.mode === 'fish') fishing.exit(); shop = to || shopNear(boat.pos.x, boat.pos.z); moor(); chase.yaw = boat.h; chase.off = 0; hud.way = null; hud.busy = false; on.shop(); cut.m = 'shop'; cut.t = 1; fade.style.opacity = 0; setTimeout(() => fade.remove(), 600); heading = false
+  }
+  // the real places are big, so a spot picked on the map can be reached without the drive
+  on.run = async s => {
+    if (heading || MATCH && !duel.live) return; if (s.type === 'shop' && !MATCH) return on.toShop(s.shop); heading = true; hud.closeSheet(); hud.busy = true; hud.refresh(); root.append(fade); void fade.offsetWidth; fade.style.opacity = 1; await new Promise(r => setTimeout(r, 480))
+    if (hud.mode === 'fish') { fishing.exit(); hud.mode = 'drive' } let best = [s.x, s.z], bs = -1; for (let i = 0; i < 90; i++) { const a = i * 2.4, r = Math.sqrt(i / 90) * s.r * 1.1, x = s.x + Math.sin(a) * r, z = s.z + Math.cos(a) * r; let d = 9; for (let k = 0; k < 8; k++) d = Math.min(d, depth(x + Math.sin(k * .785) * 7, z + Math.cos(k * .785) * 7)); if (boat.blocks.hits(x, z, 6)) d = 0; const v = Math.min(d, 2.5) - r / s.r * .4; if (v > bs) { bs = v; best = [x, z] } }
+    boat.pos.set(best[0], 0, best[1]); boat.h = Math.atan2(s.x - best[0], s.z - best[1]) || Math.PI; boat.v = boat.vh = boat.thr = 0; boat.hit = null; chase.yaw = boat.h; chase.off = 0; hud.way = null; hud.busy = false; hud.refresh(); cut.t = 1; cam.position.set(best[0], 4, best[1]); await new Promise(r => setTimeout(r, 60)); world.update(1, cam, true); fade.style.opacity = 0; setTimeout(() => fade.remove(), 600); heading = false
   }
   const fade = document.createElement('div'); fade.style.cssText = 'position:absolute;inset:0;background:#081c22;opacity:0;transition:opacity .45s'
   // ---- title
   const ORDER = Object.keys(PLACES), openTo = { lake: 1, ocean: SEA || save.sea, amazon: AMZ || save.river }, opens = { ocean: `opens at $${OCEAN_AT}`, amazon: `$${AMAZON_AT} on the ocean` }
-  const title = document.createElement('div'); title.id = 'title'; title.innerHTML = `<div class="logo">Fish On!</div><div class="bot"><div class="times">${Object.entries(PRESETS).map(([k, p]) => `<button data-k="${k}" class="${k === tod ? 'act' : ''}">${p.label}<span>${p.clock}</span></button>`).join('')}</div><div class="water">${ORDER.map(k => `<button class="${k === PLACE ? 'act' : ''}" ${openTo[k] ? '' : 'disabled'}>${PLACES[k].name}<span>${k === PLACE ? 'you are here' : openTo[k] ? PLACES[k].fish : opens[k]}</span></button>`).join('')}</div><div class="go2"><button id="fin">Multiplayer tournaments<span>challenge your friends, live</span></button><button id="play">Go fishing</button></div></div>`
+  const title = document.createElement('div'); title.id = 'title'; title.innerHTML = `<div class="logo">Fish On!</div><div class="bot"><div class="times">${Object.entries(PRESETS).map(([k, p]) => `<button data-k="${k}" class="${k === tod ? 'act' : ''}">${p.label}<span>${p.clock}</span></button>`).join('')}</div><div class="water">${ORDER.map(k => `<button class="${k === PLACE ? 'act' : ''}" ${openTo[k] ? '' : 'disabled'}>${PLACES[k].full}<span>${k === PLACE ? 'you are here' : openTo[k] ? PLACES[k].fish : opens[k]}</span></button>`).join('')}</div><div class="go2"><button id="fin">Multiplayer tournaments<span>challenge your friends, live</span></button><button id="play">Go fishing</button></div></div>`
   root.insertBefore(title, loadEl); title.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => { initAudio(); title.querySelectorAll('[data-k]').forEach(x => x.classList.toggle('act', x === b)); await on.time(b.dataset.k); root.append(title) })
   title.querySelectorAll('.water button').forEach((b, i) => { const to = ORDER[i]; b.onclick = () => { if (to !== PLACE) { on.travel(to); save.go = 0; persist() } } })
   title.querySelector('#fin').onclick = () => { initAudio(); duel.open() }
@@ -116,12 +122,12 @@ async function start() {
   const cut = { m: 'title', t: 1, p: new THREE.Vector3(), q: new THREE.Quaternion(), lp: new THREE.Vector3(), lq: new THREE.Quaternion() }
   function camera(dt) {
     if (hud.mode !== cut.m) { cut.m = hud.mode; cut.p.copy(cut.lp); cut.q.copy(cut.lq); cut.t = cut.lp.distanceTo(boat.pos) < 60 ? 0 : 1 }
-    aim(dt); if (cut.t < 1) { cut.t = Math.min(1, cut.t + dt / 1.1); const e = cut.t * cut.t * (3 - 2 * cut.t); cam.position.lerpVectors(cut.p, C.copy(cam.position), e); cam.quaternion.slerpQuaternions(cut.q, cam.quaternion.clone(), e) }
+    aim(dt); const nr = AMZ || hud.mode !== 'drive' && hud.mode !== 'title' ? .06 : .25; if (cam.near !== nr) { cam.near = nr; cam.updateProjectionMatrix() } if (cut.t < 1) { cut.t = Math.min(1, cut.t + dt / 1.1); const e = cut.t * cut.t * (3 - 2 * cut.t); cam.position.lerpVectors(cut.p, C.copy(cam.position), e); cam.quaternion.slerpQuaternions(cut.q, cam.quaternion.clone(), e) }
     cut.lp.copy(cam.position); cut.lq.copy(cam.quaternion)
   }
   function aim(dt) {
-    if (hud.mode === 'title') { const t = clock * .035, a = -2.55 + Math.sin(t) * .22; C.set(boat.pos.x + Math.sin(a + 3.3) * 7.6, 1.55 + Math.sin(t * 1.3) * .2, boat.pos.z + Math.cos(a + 3.3) * 7.6 + 1.5); L.set(boat.pos.x - 1.2, 1.35, boat.pos.z - 1); if (W / Hh < 1) L.x += 1; cam.position.copy(C); cam.lookAt(L) }
-    else if (hud.mode === 'shop') { shopT += dt; const e = 1 - Math.exp(-shopT * 1.6); C.set(lerp(3.5, -2.4, e), place.shopY + 1.75, lerp(252, 257.6, e)); L.set(lerp(0, W / Hh > 1.1 ? -4.6 : 1.4, e), place.shopY + (W / Hh > 1.1 ? 1.5 : -1.2), 267); cam.position.copy(C); cam.lookAt(L) }
+    if (hud.mode === 'title') { const t = clock * .035, a = -2.55 + Math.sin(t) * .22 + shop.ry; C.set(boat.pos.x + Math.sin(a + 3.3) * 7.6, 1.55 + Math.sin(t * 1.3) * .2, boat.pos.z + Math.cos(a + 3.3) * 7.6); C.x += shop.s * 1.5; C.z += shop.c * 1.5; const lx = W / Hh < 1 ? -.2 : -1.2; L.set(boat.pos.x + lx * shop.c - shop.s, 1.35, boat.pos.z - lx * shop.s - shop.c); cam.position.copy(C); cam.lookAt(L) }
+    else if (hud.mode === 'shop') { shopT += dt; const e = 1 - Math.exp(-shopT * 1.6); const Y = place.shops[shop.id].shopY, [cx, cz] = shop.out(lerp(3.5, -2.4, e), lerp(252, 257.6, e)), [lx, lz] = shop.out(lerp(0, W / Hh > 1.1 ? -4.6 : 1.4, e), 267); C.set(cx, Y + 1.75, cz); L.set(lx, Y + (W / Hh > 1.1 ? 1.5 : -1.2), lz); cam.position.copy(C); cam.lookAt(L) }
     else if (hud.mode === 'drive') { chase.t += dt; if (chase.t > 1.6 && Math.abs(boat.v) > 1.5) chase.off = damp(chase.off, 0, 1.4, dt); chase.yaw += wrapPi(boat.h - chase.yaw) * (1 - Math.exp(-3.2 * dt)); const y = chase.yaw + chase.off, sp = Math.abs(boat.v), d = lerp(6.9, 8.6, clamp(sp / 17)) * (W / Hh < 1 ? 1.12 : 1), cp = Math.cos(chase.pitch); C.set(boat.pos.x - Math.sin(y) * d * cp, .95 + Math.sin(chase.pitch) * d + .55, boat.pos.z - Math.cos(y) * d * cp); C.y = Math.max(C.y, height(C.x, C.z) + .8, .6); cam.position.copy(C); L.set(boat.pos.x + Math.sin(y) * 3, 1.05, boat.pos.z + Math.cos(y) * 3); cam.lookAt(L); const sk = clamp((sp - 9) / 8) * .012; cam.rotateZ(boat.vh * .035 + Math.sin(clock * 23) * sk * .4); cam.position.y += Math.sin(clock * 19) * sk; if (SEA) cam.position.y = Math.max(cam.position.y + seaY(boat.pos.x, boat.pos.z) * .7, seaY(C.x, C.z) + .55); const bf = 58 + clamp(sp / 17) * 9; if (Math.abs(bf - baseFov) > .05) { baseFov = bf; fov() } return }
     else if (hud.mode === 'tank') { tank.aim(C, L, dt, W / Hh); cam.position.copy(C); cam.lookAt(L) }
     else if (hud.mode === 'scene') { duty.aim(C, L, dt, W / Hh); cam.position.copy(C); cam.lookAt(L) }
@@ -132,17 +138,17 @@ async function start() {
   function tick(dt) {
     if (fishing.state === 'fight' && fishing.mode === 'jump') dt *= .5 // slow motion while a fish is in the air
     clock += dt; lastDt = dt; const paused = hud.paused && hud.mode !== 'shop'; const inp = hud.update(paused ? 0 : dt)
-    const nd = hud.mode === 'drive' && Math.hypot(boat.pos.x, boat.pos.z - 226) < 17 && Math.abs(boat.v) < 5; if (nd !== hud.nearDock) { hud.nearDock = nd }
+    const nd = hud.mode === 'drive' && (shop = shopNear(boat.pos.x, boat.pos.z), Math.hypot(boat.pos.x - shop.x, boat.pos.z - shop.z) < 17) && Math.abs(boat.v) < 5; if (nd !== hud.nearDock) { hud.nearDock = nd }
     if (!paused) { boat.update(dt, { drive: hud.mode === 'drive', x: inp.x, y: inp.y, engine: save.up.includes('engine') ? 1.3 : 1 }, rip, fx); engine(Math.abs(boat.v), hud.mode === 'drive' ? Math.abs(boat.thr) : 0) }
     if (!paused) { if (tank.on) tank.act(dt); tank.update(dt) } if (!paused && hud.mode !== 'title' && hud.mode !== 'shop' && hud.mode !== 'tank') duty.update(dt, hud, tod)
     if (hud.mode === 'fish') fishing.update(paused ? 0 : dt, inp, tod); camera(dt); cam.updateMatrixWorld(true)
     if (hud.mode === 'drive' && boat.v < .8 && clock > 12 && spotNear()) hud.coach('anchor')
     if (!paused) { school.update(dt, cam, boat, fishing.lure, tod); life.update(dt, cam, boat, school, hud.mode); fx.update(dt); const fc = hud.mode === 'fish' ? L.copy(boat.pos).addScaledVector(cam.getWorldDirection(C), 16) : boat.pos; rip.update(dt, fc) }
-    duel.update(dt); place.update(clock); if (SEA && !paused) edge(dt); env.update(paused ? 0 : dt, hud.mode === 'title' || hud.mode === 'shop' ? L.set(cam.position.x, 0, cam.position.z) : boat.pos); world.update(dt, cam)
+    duel.update(dt); place.update(clock); if (REAL && !paused) edge(dt); env.update(paused ? 0 : dt, hud.mode === 'title' || hud.mode === 'shop' ? L.set(cam.position.x, 0, cam.position.z) : boat.pos); world.update(dt, cam, !frame)
   }
-  // open sea has no shore to stop you, so the boat eases to a halt at the edge of the chart
-  let warned = 0; const edge = dt => { warned -= dt; const p = boat.pos, ox = Math.max(0, Math.abs(p.x) - 430) * Math.sign(p.x), oz = Math.min(0, p.z + 495); if (!ox && !oz) return; p.x -= ox * Math.min(1, dt * 1.5); p.z -= oz * Math.min(1, dt * 1.5); boat.v *= Math.exp(-dt * .9); if (warned <= 0) { warned = 9; hud.toast('That is the edge of the chart. Turn back toward the gold rings.') } }
-  const spotNear = () => hud.el.place.querySelector('b').textContent !== 'Open water'
+  // nothing past the edge of the map, so the boat eases to a halt there
+  let warned = 0; const edge = dt => { warned -= dt; const p = boat.pos, ox = Math.max(0, p.x - X0 - SIZE + 90) + Math.min(0, p.x - X0 - 90), oz = Math.max(0, p.z - Z0 - SIZE + 90) + Math.min(0, p.z - Z0 - (SEA ? 90 : 420)); if (!ox && !oz) return; p.x -= ox * Math.min(1, dt * 1.5); p.z -= oz * Math.min(1, dt * 1.5); boat.v *= Math.exp(-dt * .9); if (warned <= 0) { warned = 9; hud.toast(`That is the edge of the ${SEA ? 'chart' : 'map'}. Turn back toward the gold rings.`) } }
+  const spotNear = () => !!spotAt(boat.pos.x, boat.pos.z)
   const hideM = [line.m, fishing.lureG]
   function draw() { r.info.reset(); hideM[2] = fishing.rod.g; hideM[3] = fishing.cm || fishing.lureG; hideM[4] = hud.mode === 'fish' ? boat.motor : fishing.lureG; r.shadowMap.autoUpdate = false; r.shadowMap.needsUpdate = qual > 0 || frame % 2 === 0; frame++; water.renderMirror(scene, cam, [...new Set(hideM)]); pipe.render(scene, over, cam, water, { rays: qual > 0 })
     const s = fishing.state, el = hud.camEl(); if (el) { const b = el.getBoundingClientRect(), k = canvas.width / W, F = fishing, fight = s === 'fight', bob = F.bobbing, down = fight ? 0 : -F.lure.y; const foc = fight ? L.set(F.mesh.position.x, F.fy, F.mesh.position.z) : L.set(F.lure.x, bob ? F.ly ?? -.5 : F.lure.y, F.lure.z); lc.q.m.material.uniforms.e.value = PRESETS[tod].exposure * (2.1 + clamp(down / 30) * 2.2); lc.render(scene, world, foc, F.foot, fight ? F.f.m : F.rig ? 1.05 : .22, fight ? null : F.f, lastDt, { x: b.left * k, y: b.top * k, w: b.width * k, h: b.height * k, r: 13 * k }, canvas.width, canvas.height, [fishing.rod.g, boat.g]) } else lc.on = false }

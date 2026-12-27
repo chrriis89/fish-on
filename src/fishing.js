@@ -1,7 +1,7 @@
 // Cast, retrieve, bite, swing, fight, land.
 import * as THREE from 'three'
 import { clamp, lerp, damp, smooth, wrapPi } from './util.js'
-import { depth, spotAt } from './lake.js'
+import { depth, spotAt, REAL } from './lake.js'
 import { SPECIES, TK, RODS, WT, LN, LINES, SHALLOW } from './species.js'
 import { lureModel, bobber, rodModel, ROD_LEN } from './lures.js'
 import { fishMesh, sizeUp } from './fish.js'
@@ -91,9 +91,9 @@ export class Fishing {
     if (v > .02) this.haul(v * dt * (W ? lerp(.8, .22, clamp(-L.y / 6)) : 1), W ? -L.y : 0)
     const dist = Math.hypot(L.x - this.foot.x, L.z - this.foot.z); if (dist < 1.9 && !this.bite && (!W || L.y > -1.5)) { this.toReady(); return }
     if (W) { // the lead takes it down; winding lifts it, resting lets it settle again
-      const to = -bot + .12; if (v > .15) { L.y = Math.min(-.3, L.y + v * 1.1 * dt); this.rest = 1.8 } else if ((this.rest -= dt) <= 0) L.y -= W.rate * (L.y < -W.max ? .7 : 1) * dt; L.y = Math.max(L.y, to); this.ly = L.y
+      const to = -bot + .12; if (v > .15) { L.y = Math.min(-.3, L.y + v * 1.1 * (REAL ? 1 - L.y / 40 : 1) * dt); this.rest = 1.8 } else if ((this.rest -= dt) <= 0) L.y -= W.rate * (L.y < -W.max ? .7 : 1) * (REAL ? 1 - L.y / 70 : 1) * dt; L.y = Math.max(L.y, to); this.ly = L.y
       const was = this.onBot; this.onBot = L.y <= to + .05; if (this.onBot && !was) { haptic(1); if (bot > 12 && !this.save.bot) { this.save.bot = 1; this.ui.toast(`On the bottom, ${Math.round(bot * 3.28)} ft down. Wait for a bite, or reel up a little and let it drop again.`, 5500) } }
-    } else if (T.mode === 'bob') { this.ly = -Math.min(T.run, bot - .15); L.y = 0 } else if (T.mode === 'top') { L.y = .0; if (v > .5 && Math.random() < dt * 5) { this.fx.rip.drop(L.x, L.z, .16, -.07, .15); if (T.id.includes('pop') && Math.random() < .4) { sfx.plop(.4); this.fx.splash(L.x, L.z, .12) } } } else { const run = T.mode === 'bottom' ? bot - .06 - Math.min(.5, v * .28) : v > .25 ? Math.min(T.run, bot - .12) : Math.min(T.run * 1.5 + .6, bot - .08); const rate = T.mode === 'bottom' ? 1.1 : v > .25 ? 1.3 : .55; const y = -run; L.y += clamp(y - L.y, -rate * dt, 1.4 * dt) }
+    } else if (T.mode === 'bob') { this.ly = -Math.min(T.run, bot - .15); L.y = 0 } else if (T.mode === 'top') { L.y = .0; if (v > .5 && Math.random() < dt * 5) { this.fx.rip.drop(L.x, L.z, .16, -.07, .15); if (T.id.includes('pop') && Math.random() < .4) { sfx.plop(.4); this.fx.splash(L.x, L.z, .12) } } } else { const run = T.mode === 'bottom' ? bot - .06 - Math.min(.5, v * .28) : v > .25 ? Math.min(T.run, bot - .12) : Math.min(T.run * 1.5 + .6, bot - .08); const rate = T.mode === 'bottom' ? 1.1 * (REAL ? 1 - L.y / 30 : 1) : v > .25 ? 1.3 : .55; const y = -run; L.y += clamp(y - L.y, -rate * dt, 1.4 * dt) }
     const ld = bob ? -this.ly : -L.y; const lp = this.lp ||= new V(); lp.set(L.x, bob ? this.ly : L.y, L.z)
     if (bot < SHALLOW && !this.f) { if (!this.told) { this.told = 1; this.ui.toast('Too shallow here. Fish need at least 3 ft of water. Cast somewhere deeper.') } return }
     const falling = W && !this.onBot && this.rest <= 0 && bot > 25; if (falling) this.ot = Math.min(this.ot, 6) // on a long drop, fish near the top let it go by

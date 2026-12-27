@@ -1,10 +1,13 @@
 // Terrain, forest, shoreline plants, underwater weeds and rocks.
 import * as THREE from 'three'
-import { H, N, SIZE, CELL, height, shore, SPOTS, CABINS, DOCK } from './lake.js'
+import { H, N, SIZE, CELL, height, shore, SPOTS, CABINS, SHOPS, REAL } from './lake.js'
+import { Land, shopClear } from './land.js'
 import { patch, U } from './env.js'
 import { tex, rng, clamp, smooth, lerp, noise, fbm, canvasTex } from './util.js'
 import { geom, impostors } from './models.js'
 import { SEA, AMZ } from './place.js'
+import { cover } from './lake.js'
+import { WOOD, SAND, ROCK, PAVE } from './geo.js'
 import { seaPlants } from './tropics.js'
 import { riverPlants } from './jungle.js'
 
@@ -12,20 +15,29 @@ const WHITE = new THREE.Color(1, 1, 1)
 const M4 = THREE.Matrix4, V3 = THREE.Vector3
 const NOREFL = 1 // layer for things skipped in the mirror pass
 
+// real ground cover: lawns, streets, beaches, bare rock; on the coast the rest is dry chaparral
+const GROUND = !REAL ? '' : (SEA ? `{vec3 dry=(g*.7+gv*.25)*vec3(1.62,1.18,.62);float bush=smoothstep(.46,.70,texture2D(tL,p*.0131).g*.9+n2*.35);dry=mix(dry,g*vec3(.62,.70,.40)+vec3(.006,.010,.0),bush*.8);land=mix(dry,land,vF);}` : `land=mix(land,g*vec3(1.05,1.02,.80),(1.-vF)*.35);`) +
+  `land=mix(land,g*vec3(1.25,1.62,.78)+vec3(.012,.022,.0),vC.x);float ln=texture2D(tM,p*.31).r;land=mix(land,vec3(${SEA ? '.40,.38,.35' : '.27,.27,.27'})*(.72+.6*ln),smoothstep(.35,.62,vC.y));land=mix(land,gv${SEA ? '*vec3(1.08,1.,.88)' : '*vec3(1.35,1.22,.98)'},smoothstep(.2,.7,vC.z));`
+const SHORELINE = SEA ? 'rk0=mix(rk0,vec3(dot(rk0,vec3(.34,.5,.16))),.7)*1.1;gv=mix(mix(gv,rk0*vec3(1.1,.98,.80),.55),gv,smoothstep(.1,.5,vC.z));gv=mix(gv,rk0,smoothstep(.2,.6,vC.w));land=mix(land,rk0*vec3(1.1,1.05,.97),smoothstep(.04,.32,vC.w));' : // red Carolina clay under the grass line, riprap where the map has it
+  'vec3 clay=md*vec3(2.5,1.32,.80)+vec3(.05,.015,.0);vec3 gv0=gv;gv=mix(clay,gv,smoothstep(.35,.75,n1*.6+n2*.4));gv=mix(gv,gv0*vec3(1.3,1.18,.95),smoothstep(.1,.5,vC.z));land=mix(land,rk0*.9,smoothstep(.3,.7,vC.w));'
 function forestDensity(x, z) { if (AMZ) return .9; return smooth(-.35, .25, fbm(x * .014 + 3, z * .014, 3)) }
-const clearings = [[0, 285, SEA ? 24 : 34], ...CABINS.map(([x, z]) => [x + 16, z, 17])]
+const clearings = [[0, 285, 34], ...CABINS.map(([x, z]) => [x + 16, z, 17])]
 const cleared = (x, z) => { let m = 1; for (const [a, b, r] of clearings) m = Math.min(m, smooth(r * .8, r * 1.15, Math.hypot(x - a, z - b))); return m }
 
 export class World {
-  constructor(scene) { this.scene = scene; this.scatters = []; this.terrain(); this.forest(); this.forest_ = this.scatters.flatMap(s => s.meshes); this.plants(); this.t = 0 }
+  constructor(scene) {
+    this.scene = scene; this.scatters = []; this.by = {}; this.gens = []; this.done = new Map(); this.treeTint = treeTint; const mat = this.ground()
+    if (REAL) { this.nearTrees({}); this.land = new Land(scene, mat, this); this.impMesh = this.land.impMesh; this.impU = this.land.impU } else { this.terrain(mat); this.forest() }
+    this.forest_ = [...this.scatters.flatMap(s => s.meshes), ...(REAL ? [this.land.built] : [])]; this.plants(); this.t = 0
+  }
 
-  terrain() {
+  ground() {
     const mat = new THREE.MeshLambertMaterial({ color: 0xffffff })
     mat.defines = { USE_UV: '' }
     const u = { tG: { value: tex('grass_c.jpg', { aniso: 8 }) }, tL: { value: tex('leaves_c.jpg') }, tR: { value: tex(SEA || AMZ ? 'sand_c.jpg' : 'gravel_c.jpg', { aniso: 8 }) }, tRn: { value: tex(SEA || AMZ ? 'sand_n.jpg' : 'gravel_n.jpg', { srgb: false }) }, tM: { value: tex('ground_c.jpg') }, tB: { value: tex('boulder_c.jpg') } }
     patch(mat, {
-      key: 'terrain', uniforms: u, vp: 'attribute float aF;varying float vF;varying vec3 vNw;', v: 'vF=aF;vNw=normal;',
-      fp: 'uniform sampler2D tG,tL,tR,tRn,tM,tB;varying float vF;varying vec3 vNw;',
+      key: 'terrain', uniforms: u, vp: 'attribute float aF;varying float vF;varying vec3 vNw;' + (REAL ? 'attribute vec4 aC;varying vec4 vC;' : ''), v: 'vF=aF;vNw=normal;' + (REAL ? 'vC=aC;' : ''),
+      fp: 'uniform sampler2D tG,tL,tR,tRn,tM,tB;varying float vF;varying vec3 vNw;' + (REAL ? 'varying vec4 vC;' : ''),
       f: `{vec2 p=vWP.xz;float y=vWP.y;
         float n1=texture2D(tM,p*.011).g*2.2;float n2=texture2D(tL,p*.037).r*1.5;
         vec3 g=texture2D(tG,p*.21).rgb;g=mix(g,texture2D(tG,p*.049+.3).rgb,.45);g*=mix(vec3(1.05,.98,.62),vec3(.72,.92,.55),clamp(n1*1.4-.4,0.,1.))*1.05;
@@ -33,9 +45,9 @@ export class World {
         vec3 gv=texture2D(tR,p*.23).rgb;vec3 gv2=texture2D(tR,p*.071).rgb;gv=mix(gv,gv2,.4);
         vec3 md=texture2D(tM,p*.17).rgb;
         float slope=1.-vNw.y;
-        vec3 land=mix(g,lf,clamp(vF*1.5-.15+(n2-.5)*.6,0.,1.));land*=mix(1.,.62,vF);
-        vec3 rk=texture2D(tB,vec2(p.x+p.y,y*1.3)*.14).rgb*1.5+.05;land=mix(land,rk,smoothstep(.22,.4,slope+(n2-.5)*.12));
-        float beach=smoothstep(${SEA ? '1.75,1.15' : AMZ ? '.60,.15' : '.95,.32'},y+(n2-.5)*.5);${AMZ ? 'float isl=smoothstep(40.,22.,distance(p,vec2(110.,60.)))+smoothstep(36.,20.,distance(p,vec2(0.,262.)));isl=clamp(isl,0.,1.);beach=max(beach,isl*smoothstep(1.5,1.,y));land*=vec3(.70,.66,.46);vec3 mud=md*vec3(1.45,1.02,.64);gv=mix(mix(mud,gv*vec3(.66,.53,.37),.35+.3*n2),gv*vec3(1.08,1.,.86),isl);' : ''}vec3 c=mix(land,gv*vec3(1.02,.98,.90),beach);
+        vec3 land=mix(g,lf,clamp(vF*1.5-.15+(n2-.5)*.6,0.,1.));land*=mix(1.,.62,vF);${GROUND}
+        vec3 rk=${SEA ? 'mix(texture2D(tB,vec2(p.x+p.y,y*1.3)*.14).rgb,texture2D(tB,vec2(p.x-p.y*.6,y)*.019).rgb,.6)' : 'texture2D(tB,vec2(p.x+p.y,y*1.3)*.14).rgb'}*1.5+.05;${REAL ? 'vec3 rk0=texture2D(tB,p*.17).rgb*1.5+.05;' : ''}land=mix(land,rk${SEA ? '*mix(vec3(1.35,1.10,.78),vec3(1.12,1.10,1.04),clamp(vC.w*1.5,0.,1.))' : ''},smoothstep(${SEA ? '.36,.62' : REAL ? '.34,.5' : '.22,.4'},slope+(n2-.5)*.12));
+        float beach=smoothstep(${SEA ? '.75,.25' : AMZ ? '.60,.15' : '.95,.32'},y+(n2-.5)*.5);${AMZ ? 'float isl=smoothstep(40.,22.,distance(p,vec2(110.,60.)))+smoothstep(36.,20.,distance(p,vec2(0.,262.)));isl=clamp(isl,0.,1.);beach=max(beach,isl*smoothstep(1.5,1.,y));land*=vec3(.70,.66,.46);vec3 mud=md*vec3(1.45,1.02,.64);gv=mix(mix(mud,gv*vec3(.66,.53,.37),.35+.3*n2),gv*vec3(1.08,1.,.86),isl);' : ''}${REAL ? SHORELINE : ''}vec3 c=mix(land,gv*vec3(1.02,.98,.90),beach);
         // underwater: pebbles in the shallows fading to pale silt and dark mud, with algae patches
         float d=-y;vec3 bed=mix(gv*vec3(1.05,1.0,.86),md*vec3(1.55,1.5,1.12),smoothstep(.6,3.2,d+(n2-.5)*1.6));
         bed=mix(bed,bed*vec3(.50,.72,.36),smoothstep(.45,.95,n1+n2*.35-.25)*smoothstep(.4,1.6,d)*.8);
@@ -47,6 +59,9 @@ export class World {
         diffuseColor.rgb=c;}`,
       fn: `{vec3 q=texture2D(tRn,vWP.xz*.23).xyz*2.-1.;float k=vWP.y<.8?1.05:.35;k*=smoothstep(90.,15.,length(vWP-cameraPosition));vec3 w=normalize(vNw+vec3(q.x,0.,-q.y)*k);normal=normalize((viewMatrix*vec4(w,0.)).xyz);}`,
     })
+    return mat
+  }
+  terrain(mat) {
     const CH = 8, Q = N / CH, idx = {}
     const mkIdx = st => { const a = [], W = Q + 1; for (let j = 0; j < Q; j += st) for (let i = 0; i < Q; i += st) { const k = j * W + i, r = k + st, d = k + st * W, e = d + st; a.push(k, d, r, r, d, e) }
       const sk = W * W; const side = (f, base) => { for (let i = 0; i < Q; i += st) { const p = f(i), q = f(i + st), P = sk + base + i, R = sk + base + i + st; a.push(p, q, P, q, R, P, p, P, q, q, P, R) } }
@@ -70,12 +85,32 @@ export class World {
 
   // ---- generic instanced scatter that keeps only instances near the camera
   scatter(name, parts, items, { range, cap, shadow = false, reflect = false }) {
-    const cells = new Map(), CS = 24
-    for (const it of items) { const k = Math.floor(it.x / CS) + ',' + Math.floor(it.z / CS); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(it); it.m = new M4().compose(new V3(it.x, it.y, it.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(it.rx || 0, it.r || 0, it.rz || 0)), new V3(it.s, it.sy || it.s, it.s)); it.c = it.c || new THREE.Color(1, 1, 1) }
-    const n = Math.min(cap, items.length)
+    const cells = new Map(), CS = REAL ? 32 : 24, n = REAL ? cap : Math.min(cap, items.length)
     const meshes = parts.map(([g, m]) => { const im = new THREE.InstancedMesh(g, m, n); im.count = 0; im.frustumCulled = false; im.castShadow = shadow; im.receiveShadow = true; im.setColorAt(0, new THREE.Color(1, 1, 1)); if (!reflect) im.layers.set(NOREFL); this.scene.add(im); return im })
-    const s = { name, cells, CS, range, cap: n, meshes, items }; this.scatters.push(s); return s
+    const s = { name, cells, CS, range, cap: n, meshes, items }; this.scatters.push(s); this.by[name] = s; this.addItems(name, items); return s
   }
+  addItems(name, items) {
+    const s = this.by[name]; if (!s) return; const { cells, CS } = s
+    for (const it of items) { const k = Math.floor(it.x / CS) + ',' + Math.floor(it.z / CS); if (!cells.has(k)) cells.set(k, []); cells.get(k).push(it); it.m = new M4().compose(new V3(it.x, it.y, it.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(it.rx || 0, it.r || 0, it.rz || 0)), new V3(it.s, it.sy || it.s, it.s)); it.c = it.c || WHITE }
+  }
+  // Shore plants for the real places are made square by square as the camera gets near. n: tries per square of 32 m; lo, hi: distance from shore where it can grow
+  gen(name, n, lo, hi, f, then) { this.gens.push({ name, n, lo, hi, f, then }) }
+  grow(cx, cz, force) {
+    const K = 4, ci = Math.floor(cx / 32), cj = Math.floor(cz / 32), want = []; for (let i = ci - K; i <= ci + K; i++) for (let j = cj - K; j <= cj + K; j++) { const k = i + ',' + j; if (!this.done.has(k)) want.push([Math.hypot(i + .5 - cx / 32, j + .5 - cz / 32), i, j, k]) }
+    want.sort((a, b) => a[0] - b[0]); const t0 = performance.now()
+    for (const [, i, j, k] of want) {
+      const s0 = shore(i * 32 + 16, j * 32 + 16), R = this.R = rng((i * 7349 + j * 91813) >>> 0), cell = { cover: [], rocks: [], names: [] }; this.done.set(k, cell)
+      for (const g of this.gens) { if (s0 - 27 > g.hi || s0 + 27 < g.lo) continue; const o = []; for (let q = 0; q < g.n; q++) { const x = (i + R()) * 32, z = (j + R()) * 32, sh = shore(x, z); if (sh > g.hi || sh < g.lo) continue; const it = g.f(x, z, height(x, z), sh); if (it) o.push(...(Array.isArray(it) ? it : [{ x, z, r: R() * 6.283, ...it }])) } if (!o.length) continue; for (const it of o) it.g = k; g.then?.(o, cell); if (Array.isArray(g.name)) g.name.forEach((n, q) => { cell.names.push(n); this.addItems(n, o.filter((_, i) => i % g.name.length === q)) }); else { cell.names.push(g.name); this.addItems(g.name, o) } }
+      if (!force && performance.now() - t0 > 4) break
+    }
+    if (this.done.size > 420) for (const [k, c] of this.done) { const [i, j] = k.split(',').map(Number); if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) < 8) continue; for (const n of c.names) { const m = this.by[n].cells, l = m.get(k); if (l) m.set(k, l.filter(q => q.g !== k)) } this.done.delete(k) }
+  }
+  // is there cover for fish right here?
+  covered(x, z) {
+    const hit = s => (s.x - x) ** 2 + (s.z - z) ** 2 < (s.r + .8) ** 2; if (this.structure.some(hit)) return true; if (!REAL) return false
+    const i = Math.floor(x / 32), j = Math.floor(z / 32); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) if (this.done.get(a + ',' + b)?.cover.some(hit)) return true; return this.land.blocks.hits(x, z, 1)
+  }
+  addRock(x, z, r) { const C = this.rockC, k = Math.floor(x / 8) + ',' + Math.floor(z / 8); if (!C.has(k)) C.set(k, []); C.get(k).push({ x, z, r }) }
 
   forest() {
     const R = rng(11), trees = []
@@ -92,7 +127,7 @@ export class World {
       trees.push({ x, y: y - .15, z, r: R() * 6.283, type, s: [1, 1, .62, .62][type] * lerp(.62, 1.28, sc * sc * .6 + sc * .4) * (sh < 7 ? .8 : 1) * (AMZ ? type === 2 ? 1.28 : 1.12 : 1), tint: R() })
     }
     this.trees = trees
-    const names = ['spruceA', 'spruceB', 'aspen', 'oak'], NEAR = AMZ ? 20 : 42
+    const names = ['spruceA', 'spruceB', 'aspen', 'oak'], NEAR = 20
     // far trees: view-dependent impostors
     const q = new THREE.InstancedBufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, -.5, 1, 0, .5, 1, 0], 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); q.setIndex([0, 1, 2, 2, 1, 3])
     const A = new Float32Array(trees.length * 4), B = new Float32Array(trees.length * 4), Cc = new Float32Array(trees.length * 4), Dd = new Float32Array(trees.length * 3)
@@ -117,86 +152,93 @@ export class World {
       fe: `{vec3 vd=normalize(vWP-cameraPosition);float b=pow(max(dot(vd,uSun),0.),5.);outgoingLight+=diffuseColor.rgb*uSunCol*b*.30*smoothstep(.1,.6,vH);}`,
     })
     const mesh = new THREE.Mesh(q, im); mesh.frustumCulled = false; this.scene.add(mesh); this.impMesh = mesh
-    // near trees: real geometry
+    const col = {}; for (const t of trees) if (-shore(t.x, t.z) < 46) (col[names[t.type]] ||= []).push({ x: t.x, y: t.y, z: t.z, r: t.r, s: t.s, c: t.col, near: NEAR * (.93 + .14 * t.tint) })
+    this.nearTrees(col); for (const s of this.scatters) s.meshes[0].userData.plain = 1
+    this.NEAR = NEAR
+  }
+  // near trees: real geometry
+  nearTrees(col) {
+    const names = ['spruceA', 'spruceB', 'aspen', 'oak'], NEAR = AMZ ? 20 : 42
     const leafMat = (map, key, trans) => foliage(new THREE.MeshLambertMaterial({ map: tex(map, { repeat: false }), alphaTest: .4, side: THREE.DoubleSide }), key, .05, trans)
     const barkMat = (map, key) => foliage(new THREE.MeshLambertMaterial({ map: tex(map) }), key, 0, 0, true)
     const oak = [barkMat('bark_oak.jpg', 'bk'), leafMat('leaf_oak.webp', 'lf', .30)]; const mats = SEA ? [0, 0, 0, oak] : [[barkMat('bark_pine.jpg', 'bk'), leafMat('bough.webp', 'lf', .30)], null, [barkMat('bark_birch.jpg', 'bk'), leafMat('leaf_aspen.webp', 'lf', .30)], oak]; mats[1] = mats[0]
-    const col = [0, 1, 2, 3].map(() => [])
-    for (const t of trees) if (-shore(t.x, t.z) < 46) col[t.type].push({ x: t.x, y: t.y, z: t.z, r: t.r, s: t.s, c: t.col, near: NEAR * (.93 + .14 * t.tint) })
-    names.forEach((n, i) => (SEA && i < 3) || (AMZ && i < 2) || this.scatter(n, [[geom(n + '_trunk'), mats[i][0]], [geom(n + '_leaf'), mats[i][1]]], col[i], { range: NEAR * 1.08, cap: AMZ ? 3 : i > 1 ? 12 : 34, shadow: true, reflect: false }))
-    if (AMZ) for (const s of this.scatters) s.meshes[0].userData.plain = 1
+    names.forEach((n, i) => (SEA && i < 3) || (AMZ && i < 2) || this.scatter(n, [[geom(n + '_trunk'), mats[i][0]], [geom(n + '_leaf'), mats[i][1]]], col[n] || [], { range: NEAR * 1.08, cap: AMZ ? 3 : i > 1 ? 12 : 34, shadow: true, reflect: false }))
     this.NEAR = NEAR
   }
 
   plants() {
     if (AMZ) return riverPlants(this, { foliage, build, blade, weedGeo, tuftGeo, brushGeo, flowerGeo })
     if (SEA) return seaPlants(this, { foliage, build, blade, weedGeo, tuftGeo, brushGeo })
-    const R = rng(77), S = Object.fromEntries(SPOTS.map(s => [s.id, s]))
-    const ring = (n, f) => { const o = []; let g = 0; while (o.length < n && g++ < n * 60) { const x = R.range(-330, 330), z = R.range(-330, 330); const it = f(x, z, height(x, z), shore(x, z)); if (it) o.push({ x, z, r: R() * 6.283, ...it }) } return o }
-    const inSpot = (s, k = 1) => { const a = R() * 6.283, r = Math.sqrt(R()) * s.r * k; return [s.x + Math.cos(a) * r, s.z + Math.sin(a) * r] }
+    const R0_ = rng(77), R = Object.assign(() => (this.R || R0_)(), { range: (a, b) => a + (b - a) * (this.R || R0_)(), pick: a => a[Math.floor((this.R || R0_)() * a.length)] }), S = Object.fromEntries(SPOTS.map(s => [s.id, s]))
+        const inSpot = (s, k = 1) => { const a = R() * 6.283, r = Math.sqrt(R()) * s.r * k; return [s.x + Math.cos(a) * r, s.z + Math.sin(a) * r] }
     const near = (n, s, k, f) => { const o = []; let g = 0; while (o.length < n && g++ < n * 60) { const [x, z] = inSpot(s, k); const it = f(x, z, height(x, z), shore(x, z)); if (it) o.push({ x, z, r: R() * 6.283, ...it }) } return o }
-    const dockClear = (x, z) => Math.hypot(x, z - 236) > 26 && CABINS.every(([a, b]) => Math.hypot(x - a + 6, z - b) > 11)
-    this.structure = [] // cover positions for fish and the sonar: {x,z,r,type}
+    const dockClear = (x, z) => SHOPS.every(s => Math.hypot(...s.in(x, z).map((v, i) => v - i * 236)) > 26) && !this.land.blocks.hits(x, z, 1.6)
+    const shopPath = (x, z) => SHOPS.every(s => { const [a, b] = s.in(x, z); return Math.abs(a) > 9 || b < 236 || b > 300 })
+    this.structure = []; this.rockC = new Map() // cover positions for fish and the sonar: {x,z,r,type}
     // boulders + rocks
     const bm = new THREE.MeshLambertMaterial({ map: tex('boulder_c.jpg'), normalMap: tex('boulder_n.jpg', { srgb: false }) })
     patch(bm, { key: 'boulder', f: 'diffuseColor.rgb=diffuseColor.rgb*1.75+.02;if(vWP.y<.02)diffuseColor.rgb*=vec3(.62,.70,.52);diffuseColor.rgb*=mix(1.,.55,smoothstep(.35,.05,vWP.y)*step(0.,vWP.y));' })
     const rocky = (x, z, h, sh) => { if (!dockClear(x, z)) return; const n = fbm(x * .03 + 60, z * .03, 2); if (sh > 7 || sh < -3 || n < .05 || h < -3) return; const s = R.range(.25, 1.25) * R.range(.6, 1.1); return { y: h - s * .1, s, rx: R.range(-.3, .3), rz: R.range(-.3, .3) } }
     const eagle = (x, z, h, sh) => { if (sh < -7 || h < -9) return; const s = R.range(.5, 2.9) * (R() < .25 ? 1.3 : .7); return { y: h - s * .12, s, rx: R.range(-.5, .5), rz: R.range(-.5, .5) } }
     const isle = (x, z, h, sh) => { if (Math.abs(sh) > 8) return; const s = R.range(.4, 1.7); return { y: h - s * .15, s, rx: R.range(-.4, .4), rz: R.range(-.4, .4) } }
-    const bl = [...ring(620, rocky), ...near(150, S.eagle, 1, eagle), ...near(90, S.island, .9, isle)]
-    ;[1, 2, 3].forEach(k => this.scatter('boulder' + k, [[geom('boulder' + k), bm]], bl.filter((_, i) => i % 3 === k - 1), { range: 95, cap: 170, shadow: true, reflect: true }))
+    const riprap = (x, z, h, sh) => { if (cover(x, z) !== ROCK || h < -5 || !dockClear(x, z)) return rocky(x, z, h, sh); const s = R.range(.5, 1.5); return { y: h - s * .15, s, rx: R.range(-.5, .5), rz: R.range(-.5, .5) } }
+    const bl = [...near(150, S.eagle, 1, eagle), ...near(90, S.island, .9, isle), ...near(110, S.play, 1, isle), ...near(60, S.hot, 1, eagle)]
+    ;[1, 2, 3].forEach(k => this.scatter('boulder' + k, [[geom('boulder' + k), bm]], bl.filter((_, i) => i % 3 === k - 1), { range: 62, cap: 40, shadow: true, reflect: true })); this.farRocks(bm); const R0 = geom('boulder1').boundingBox, hx = Math.min(R0.max.x - R0.min.x, R0.max.z - R0.min.z) / 2, hard = b => { if (b.y + b.s * R0.max.y * .75 > -.32 && height(b.x, b.z) < -.25) this.addRock(b.x, b.z, b.s * hx * .8) }; bl.forEach(hard)
+    this.gen(['boulder1', 'boulder2', 'boulder3'], 60, -4, 8, riprap, o => { o.forEach(hard); this.addItems('farrock', o) })
     bl.filter(b => b.s > 1 && b.y < -.6).forEach(b => this.structure.push({ x: b.x, z: b.z, r: b.s * 2, type: 'rock' }))
-    { const R0 = geom('boulder1').boundingBox, hx = Math.min(R0.max.x - R0.min.x, R0.max.z - R0.min.z) / 2, C = this.rockC = new Map(); for (const b of bl) if (b.y + b.s * R0.max.y * .75 > -.32 && height(b.x, b.z) < -.25) { const k = Math.floor(b.x / 8) + ',' + Math.floor(b.z / 8); if (!C.has(k)) C.set(k, []); C.get(k).push({ x: b.x, z: b.z, r: b.s * hx * .8 }) } }
     // logs + brush in the timber cove, a few elsewhere
     const lm = patch(new THREE.MeshLambertMaterial({ map: tex('log_c.jpg'), normalMap: tex('log_n.jpg', { srgb: false }) }), { key: 'log', f: 'diffuseColor.rgb*=2.2;if(vWP.y<0.)diffuseColor.rgb*=vec3(.75,.82,.60);' })
     const log = (x, z, h, sh) => { if (!dockClear(x, z) || h > -.3 || h < -5) return; const s = R.range(1.4, 3.1); const tilt = R() < .45 ? Math.min(.9, Math.atan2(-h + R.range(.1, 1), s * 1.6)) : R.range(-.1, .1); return { y: h + Math.abs(Math.sin(tilt)) * s * 1.5 + .1, s, rz: tilt } }
-    const logs = [...near(95, S.timber, 1, log), ...ring(60, (x, z, h, sh) => sh > 1 && sh < 9 ? log(x, z, h, sh) : null)]
+    const logs = near(95, S.timber, 1, log), as = (type, r, every = 1) => (o, cell) => o.forEach((q, i) => i % every === 0 && cell.cover.push({ x: q.x, z: q.z, r, type })); this.gen('log', 2, 1, 9, (x, z, h, sh) => R() < .5 ? log(x, z, h, sh) : null, as('timber', 2.4))
     this.scatter('log', [[geom('log'), lm]], logs, { range: 85, cap: 110, shadow: true, reflect: true })
     logs.forEach(l => this.structure.push({ x: l.x, z: l.z, r: 2.4, type: 'timber' }))
     const sm = patch(new THREE.MeshLambertMaterial({ map: tex('stump_c.jpg') }), { key: 'log' })
-    this.scatter('stump', [[geom('stump'), sm]], [...near(30, S.timber, 1, (x, z, h) => h < -.2 && h > -3 ? { y: h - .1, s: R.range(.9, 1.7), sy: R.range(1.5, 3.4) } : null), ...ring(50, (x, z, h, sh) => sh < -3 && sh > -20 && cleared(x, z) > .9 ? { y: h - .12, s: R.range(.5, 1) } : null)], { range: 60, cap: 50, shadow: true })
+    this.scatter('stump', [[geom('stump'), sm]], near(30, S.timber, 1, (x, z, h) => h < -.2 && h > -3 ? { y: h - .1, s: R.range(.9, 1.7), sy: R.range(1.5, 3.4) } : null), { range: 60, cap: 50, shadow: true }); this.gen('stump', 2, -20, -3, (x, z, h) => cover(x, z) === WOOD && shopClear(x, z) ? { y: h - .12, s: R.range(.5, 1) } : null)
     // sunken brush piles: bare branch clusters
     const bg = brushGeo(), bmat = patch(new THREE.MeshLambertMaterial({ color: 0x6b553c }), { key: 'log2' })
-    const brush = [...near(34, S.timber, 1, (x, z, h) => h < -1 && h > -5 ? { y: h, s: R.range(.9, 1.7) } : null), ...ring(26, (x, z, h, sh) => sh > 5 && sh < 26 && h < -1.4 && h > -5.5 && dockClear(x, z) ? { y: h, s: R.range(.9, 1.8) } : null)]
+    const brush = near(34, S.timber, 1, (x, z, h) => h < -1 && h > -5 ? { y: h, s: R.range(.9, 1.7) } : null); this.gen('brush', 1, 5, 26, (x, z, h) => h < -1.4 && h > -5.5 && dockClear(x, z) ? { y: h, s: R.range(.9, 1.8) } : null, as('timber', 2.6))
     this.scatter('brush', [[bg, bmat]], brush, { range: 60, cap: 40 }); brush.forEach(b => this.structure.push({ x: b.x, z: b.z, r: 2.6, type: 'timber' }))
     // cattails
     const rg = reedGeo(), rm = foliage(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'reed', .10, .35)
     const reedOK = (x, z, h, sh) => h < .25 && h > -1.25 && dockClear(x, z)
     const shoreReed = (x, z, h, sh) => reedOK(x, z, h, sh) && sh > -1 && sh < 5 && fbm(x * .025 - 20, z * .025 + 5, 2) > .10
     const mk = h => ({ y: Math.min(h, .1) - .05, s: R.range(.85, 1.35), sy: R.range(.85, 1.25) + Math.max(0, -h) * .45, c: new THREE.Color().setHSL(R.range(.16, .23), R.range(.35, .6), R.range(.62, .85)) })
-    const reeds = [...near(1500, S.reeds, 1.15, (x, z, h, sh) => reedOK(x, z, h) && noise(x * .11, z * .11) > -.35 ? mk(h) : null), ...ring(2600, (x, z, h, sh) => shoreReed(x, z, h, sh) ? mk(h) : null), ...near(260, S.lily, 1.2, (x, z, h, sh) => reedOK(x, z, h) && sh < 6 ? mk(h) : null)]
+    const reeds = near(1500, S.reeds, 1.15, (x, z, h, sh) => reedOK(x, z, h) && noise(x * .11, z * .11) > -.35 ? mk(h) : null); this.gen('reeds', 330, -1, 5, (x, z, h, sh) => shoreReed(x, z, h, sh) && ![SAND, ROCK].includes(cover(x, z)) ? mk(h) : null, as('reeds', 2.2, 6)); reeds.push(...near(260, S.lily, 1.2, (x, z, h, sh) => reedOK(x, z, h) && sh < 6 ? mk(h) : null))
     this.scatter('reeds', [[rg, rm]], reeds, { range: 105, cap: 800, reflect: true })
     reeds.forEach((r, i) => { if (i % 6 === 0 && height(r.x, r.z) < -.3) this.structure.push({ x: r.x, z: r.z, r: 2.2, type: 'reeds' }) })
     // lily pads and flowers
     const pg = padGeo(), pm = patch(new THREE.MeshStandardMaterial({ map: padTex(), roughness: .42, side: THREE.DoubleSide, envMapIntensity: .7 }), { key: 'pad', vp: 'uniform float uTime;', v: '#ifdef USE_INSTANCING\n transformed.y+=(sin(uTime*1.1+instanceMatrix[3].x*2.+position.x*2.)*.012+.012)/max(.2,length(instanceMatrix[1].xyz));\n#endif' })
-    const pads = [], cl = near(120, S.lily, 1.1, (x, z, h) => h < -.35 && h > -2.6 ? {} : null).concat(near(26, S.reeds, 1.2, (x, z, h) => h < -.4 && h > -2.2 ? {} : null), ring(34, (x, z, h, sh) => sh > 2 && sh < 10 && h > -2 && fbm(x * .02 + 90, z * .02, 2) > .1 && dockClear(x, z) ? {} : null))
-    for (const c of cl) { const n = 10 + R() * 20; for (let i = 0; i < n; i++) { const a = R() * 6.28, r = Math.pow(R(), .7) * 3.4, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (height(x, z) < -.25) pads.push({ x, y: .012 + R() * .012, z, r: R() * 6.28, s: R.range(.15, .36), rx: R.range(-.04, .04), rz: R.range(-.04, .04), c: new THREE.Color().setHSL(R.range(.2, .31), .5, R.range(.55, .8)) }) } this.structure.push({ x: c.x, z: c.z, r: 3.2, type: 'lily' }) }
+    const cl = near(120, S.lily, 1.1, (x, z, h) => h < -.35 && h > -2.6 ? {} : null).concat(near(26, S.reeds, 1.2, (x, z, h) => h < -.4 && h > -2.2 ? {} : null))
+    const pads = [], leaf = (c, pads) => { const n = 10 + R() * 20; for (let i = 0; i < n; i++) { const a = R() * 6.28, r = Math.pow(R(), .7) * 3.4, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r; if (height(x, z) < -.25) pads.push({ x, y: .012 + R() * .012, z, r: R() * 6.28, s: R.range(.15, .36), rx: R.range(-.04, .04), rz: R.range(-.04, .04), c: new THREE.Color().setHSL(R.range(.2, .31), .5, R.range(.55, .8)) }) } }; cl.forEach(c => { leaf(c, pads); this.structure.push({ x: c.x, z: c.z, r: 3.2, type: 'lily' }) })
+    this.gen('pads', 1, 2, 10, (x, z, h) => h > -2 && h < -.35 && fbm(x * .02 + 90, z * .02, 2) > .1 && dockClear(x, z) ? (o => (leaf({ x, z }, o), o))([]) : null, (o, cell) => o[0] && cell.cover.push({ x: o[0].x, z: o[0].z, r: 3.2, type: 'lily' }))
     this.scatter('pads', [[pg, pm]], pads, { range: 75, cap: 2200, reflect: false })
     const fg = flowerGeo(), fm = patch(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), { key: 'flower', fe: 'outgoingLight+=diffuseColor.rgb*.18;' })
     this.scatter('lotus', [[fg, fm]], pads.filter(() => R() < .06).map(p => ({ x: p.x + .2, y: .03, z: p.z + .1, r: R() * 6, s: R.range(.10, .16) })), { range: 60, cap: 120, reflect: true })
     // underwater weeds
     const wg = weedGeo(), wm = foliage(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'weed', .35, .25)
     const weed = (x, z, h, sh) => h < -.9 && h > -5.6 && fbm(x * .04 + 11, z * .04, 3) > .02 && dockClear(x, z) ? { y: h - .05, s: R.range(.6, 1.2), sy: Math.min(R.range(.5, 1.5), (-h - .25) / 1.25), c: new THREE.Color().setHSL(R.range(.17, .30), R.range(.35, .6), R.range(.55, .85)) } : null
-    const weeds = [...ring(5200, weed), ...near(900, S.hump, 1, (x, z, h) => h > -6.5 && h < -1 ? { y: h, s: R.range(.8, 1.4), sy: Math.min(R.range(1, 2.2), (-h - .4) / 1.25), c: new THREE.Color().setHSL(R.range(.2, .3), .5, .7) } : null), ...near(500, S.lily, 1.1, weed), ...near(500, S.reeds, 1.1, weed)]
+    this.gen('weeds', 60, 1, 90, weed, as('weeds', 2.5, 9)); const weeds = [...near(900, S.hump, 1, (x, z, h) => h > -6.5 && h < -1 ? { y: h, s: R.range(.8, 1.4), sy: Math.min(R.range(1, 2.2), (-h - .4) / 1.25), c: new THREE.Color().setHSL(R.range(.2, .3), .5, .7) } : null), ...near(500, S.lily, 1.1, weed), ...near(500, S.reeds, 1.1, weed)]
     this.scatter('weeds', [[wg, wm]], weeds, { range: 34, cap: 700 }); weeds.forEach((w, i) => i % 9 === 0 && this.structure.push({ x: w.x, z: w.z, r: 2.5, type: 'weeds' }))
     // bank grass and ferns
     const gm = foliage(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), 'gr', .12, .22, false)
     const fern = foliage(new THREE.MeshLambertMaterial({ map: tex('fern.webp', { repeat: true }), alphaTest: .35, side: THREE.DoubleSide }), 'gr', .06, .25, false, 'diffuseColor.rgb*=vec3(1.75,1.8,1.35);')
-    const gr = ring(12000, (x, z, h, sh) => sh < -1.2 && sh > -15 && h > .3 && !(Math.abs(x) < 9 && z > 236 && z < 300) ? { y: h - .03, s: R.range(.6, 1.35), c: new THREE.Color().setHSL(R.range(.17, .26), .4, R.range(.6, .9)) } : null)
-    this.scatter('grass', [[tuftGeo(), gm]], gr, { range: 50, cap: 1000 })
-    const fe = ring(1500, (x, z, h, sh) => sh < -3 && sh > -18 && cleared(x, z) > .8 && forestDensity(x, z) > .3 ? { y: h - .03, s: R.range(1, 2) } : null)
-    ;['fernA', 'fernB'].forEach((n, k) => this.scatter(n, [[geom(n), fern]], fe.filter((_, i) => i % 2 === k), { range: 42, cap: 130 }))
+    this.scatter('grass', [[tuftGeo(), gm]], [], { range: 50, cap: 1000 }); this.gen('grass', 380, -15, -1.2, (x, z, h) => h > .3 && shopPath(x, z) && ![SAND, PAVE, ROCK].includes(cover(x, z)) && (cover(x, z) === WOOD || R() < .5) ? { y: h - .03, s: R.range(.6, 1.35), c: new THREE.Color().setHSL(R.range(.17, .26), .4, R.range(.6, .9)) } : null)
+    ;['fernA', 'fernB'].forEach(n => this.scatter(n, [[geom(n), fern]], [], { range: 42, cap: 130 })); this.gen(['fernA', 'fernB'], 44, -18, -3, (x, z, h) => cover(x, z) === WOOD && shopClear(x, z) && fbm(x * .014 + 3, z * .014, 3) > -.1 ? { y: h - .03, s: R.range(1, 2) } : null)
   }
+
+  // beyond a stone's throw a boulder is eighty triangles instead of a thousand
+  farRocks(mat) { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position, b = geom('boulder1').boundingBox, u = g.attributes.uv, q = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].map(v => v * .5); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + noise(x * 2 + 4, z * 2 + y * 1.7) * .22; p.setXYZ(i, x * q[0] * k, y * q[1] * k + (b.max.y + b.min.y) / 2, z * q[2] * k); u.setXY(i, x * .5, y * .5 + z * .3) } g.computeVertexNormals(); const m = mat.clone(), f = mat.onBeforeCompile; m.normalMap = null; if (SEA) m.color.setRGB(1.6, 1.5, 1.4); m.onBeforeCompile = s => { f(s); s.vertexShader = s.vertexShader.replace('#include <project_vertex>', '#ifdef USE_INSTANCING\n if(distance(cameraPosition.xz,instanceMatrix[3].xz)<60.)transformed=vec3(0.);\n#endif\n#include <project_vertex>') }; m.customProgramCacheKey = () => 'farrock'; this.scatter('farrock', [[g, m]], [], { range: 128, cap: 700, reflect: true }) }
 
   // rocks near the surface that a hull can hit
   rocks(x, z) { const o = [], i = Math.floor(x / 8), j = Math.floor(z / 8); for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const c = this.rockC.get(a + ',' + b); if (c) o.push(...c) } return o }
 
-  mirror(on) { this.impU.uNear.value = on ? 0 : this.NEAR }
+  mirror(on) { this.impU.uNear.value = on ? 0 : AMZ ? 20 : 42 }
 
   update(dt, cam, force) {
+    if (REAL) { this.land.update(cam, force); this.grow(cam.position.x, cam.position.z, force) }
     this.t -= dt; if (this.t > 0 && !force) return; this.t = .35
     const cx = cam.position.x, cz = cam.position.z, dir = new V3(); cam.getWorldDirection(dir)
-    for (const c of this.chunks) { const d = Math.max(0, c.geometry.boundingSphere.center.distanceTo(cam.position) - 50); const l = d < 45 ? 1 : d < 130 ? 2 : d < 300 ? 4 : 8; if (c.geometry.index !== this.idx[l]) c.geometry.setIndex(this.idx[l]) }
+    if (!REAL) for (const c of this.chunks) { const d = Math.max(0, c.geometry.boundingSphere.center.distanceTo(cam.position) - 50); const l = d < 45 ? 1 : d < 130 ? 2 : d < 300 ? 4 : 8; if (c.geometry.index !== this.idx[l]) c.geometry.setIndex(this.idx[l]) }
     for (const s of this.scatters) {
       let n = 0; const r2 = s.range * s.range, k = Math.ceil(s.range / s.CS), ci = Math.floor(cx / s.CS), cj = Math.floor(cz / s.CS); let list = []
       for (let i = ci - k; i <= ci + k; i++) for (let j = cj - k; j <= cj + k; j++) { const c = s.cells.get(i + ',' + j); if (!c) continue; for (const it of c) { const dx = it.x - cx, dz = it.z - cz, d2 = dx * dx + dz * dz; if (d2 > (it.near ? it.near * it.near : r2)) continue; if (d2 > 500 && dx * dir.x + dz * dir.z < -.35 * Math.sqrt(d2)) continue; it.d = d2; list.push(it) } }
@@ -206,7 +248,7 @@ export class World {
   }
 }
 
-function treeTint(t) { const c = new THREE.Color(); const k = t.tint; if (SEA) return c.setRGB(lerp(.62, 1.0, k), lerp(1.15, 1.6, k), lerp(.55, .85, k))
+function treeTint(t) { const c = new THREE.Color(); const k = t.tint; if (SEA) return t.s < .34 ? c.setRGB(lerp(.72, 1.25, k), lerp(.80, 1.12, k), lerp(.52, .74, k)) : c.setRGB(lerp(.70, 1.0, k), lerp(.98, 1.3, k), lerp(.55, .8, k))
   if (AMZ) return t.type === 2 ? c.setRGB(lerp(.34, .62, k), lerp(1.0, 1.55, k), lerp(.6, 1.2, k)) : k < .03 ? c.setRGB(2.6, 1.5, .5) : c.setRGB(lerp(.55, 1.05, k), lerp(.85, 1.35, k), lerp(.5, .8, k))
   if (t.type < 2) c.setRGB(lerp(1.1, 2.0, k), lerp(1.2, 1.75, k), lerp(1.25, 1.05, k))
   else if (t.type === 2) c.setRGB(lerp(1.2, 1.5, k), lerp(1.05, 1.3, k), .85)
