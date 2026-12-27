@@ -9,10 +9,12 @@ export const PRESETS = {
   dusk: { label: 'Golden hour', sky: 'sky_dusk.jpg', sun: [-0.5241, 0.1478, -0.8387], sunCol: [4.3, 1.95, 0.85], hor: [1.0, 0.66, 0.62], horSun: [2.6, 1.35, 0.72], top: [0.20, 0.25, 0.50], fog: 0.00062, mist: 0.3, ground: [0.22, 0.16, 0.12], exposure: 1.05, clock: '7:35 PM', temp: 67 },
 }
 
+if (!AMZ) for (const [k, sun] of [['dawn', [-0.3398, 0.1132, -0.9337]], ['day', [-0.379, 0.788, -0.4851]], ['dusk', [0.3064, 0.1305, -0.9429]]]) Object.assign(PRESETS[k], { sky: `sky_sea_${k}.jpg`, sun, flip: k !== 'day' }) // x runs west here, so the sun must come up on the minus side; the photographed sky is mirrored to match
+if (!AMZ && !SEA) { PRESETS.dawn.fog = .0007; PRESETS.dawn.mist = .7; PRESETS.day.fog = .00027; PRESETS.dusk.fog = .00036 }
 if (SEA) {
-  Object.assign(PRESETS.dawn, { sky: 'sky_sea_dawn.jpg', sun: [0.3398, 0.1132, -0.9337], sunCol: [3.4, 1.75, 0.95], hor: [1.10, 0.80, 0.68], horSun: [2.6, 1.55, 0.88], top: [0.17, 0.25, 0.46], fog: 0.0005, mist: .25, ground: [0.16, 0.20, 0.24], temp: 76 })
-  Object.assign(PRESETS.day, { sky: 'sky_sea_day.jpg', sun: [-0.379, 0.788, -0.4851], sunCol: [4.0, 3.75, 3.25], hor: [0.78, 1.02, 1.16], horSun: [1.05, 1.18, 1.2], top: [0.24, 0.44, 0.84], fog: 0.0003, mist: 0, ground: [0.22, 0.28, 0.28], temp: 82 })
-  Object.assign(PRESETS.dusk, { sky: 'sky_sea_dusk.jpg', sun: [-0.3064, 0.1305, -0.9429], sunCol: [4.4, 1.95, 0.85], hor: [1.05, 0.72, 0.64], horSun: [2.7, 1.35, 0.7], top: [0.20, 0.26, 0.52], fog: 0.00036, mist: 0.1, ground: [0.20, 0.18, 0.18], temp: 79 })
+  Object.assign(PRESETS.dawn, { sunCol: [3.4, 1.75, 0.95], hor: [1.10, 0.80, 0.68], horSun: [2.6, 1.55, 0.88], top: [0.17, 0.25, 0.46], fog: 0.00036, mist: .25, ground: [0.16, 0.20, 0.24], temp: 60 })
+  Object.assign(PRESETS.day, { sunCol: [4.0, 3.75, 3.25], hor: [0.78, 1.02, 1.16], horSun: [1.05, 1.18, 1.2], top: [0.24, 0.44, 0.84], fog: 0.00021, mist: 0, ground: [0.22, 0.28, 0.28], temp: 71 })
+  Object.assign(PRESETS.dusk, { sunCol: [4.4, 1.95, 0.85], hor: [1.05, 0.72, 0.64], horSun: [2.7, 1.35, 0.7], top: [0.20, 0.26, 0.52], fog: 0.00026, mist: 0.1, ground: [0.20, 0.18, 0.18], temp: 66 })
 }
 if (AMZ) { // wet heat: green-white haze over tea-coloured water
   Object.assign(PRESETS.dawn, { sky: 'sky_sea_dawn.jpg', sun: [0.3398, 0.1332, -0.9337], sunCol: [3.4, 1.9, 1.0], hor: [1.0, 0.84, 0.68], horSun: [2.5, 1.6, 0.9], top: [0.18, 0.27, 0.40], fog: 0.0019, mist: 1.2, ground: [0.14, 0.17, 0.08], temp: 77 })
@@ -22,7 +24,7 @@ if (AMZ) { // wet heat: green-white haze over tea-coloured water
 export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() },
   uFogA: { value: new THREE.Color() }, uFogB: { value: new THREE.Color() }, uFogD: { value: 0.001 }, uMist: { value: 0 },
-  uClip: { value: 0 }, uCaus: { value: null }, uWindT: { value: 0 }, uAmbTop: { value: new THREE.Color() }, uDeep: { value: 0 },
+  uClip: { value: 0 }, uCaus: { value: null }, uWindT: { value: 0 }, uAmbTop: { value: new THREE.Color() }, uDeep: { value: 0 }, uLit: { value: 0 },
 }
 const C = THREE.ShaderChunk
 // uDeep: 0 in the main view, 1 in the underwater one, rising to 2 where daylight runs out and only the camera's lamp is left
@@ -76,13 +78,13 @@ export class Env {
     const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.bias = -0.0006; s.normalBias = 0.05
     this.shadowSize(30); scene.add(this.sun, this.sun.target)
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); scene.add(this.hemi)
-    this.skyU = { ...U, tSky: { value: null }, uDisc: { value: 1 } }
+    this.skyU = { ...U, tSky: { value: null }, uDisc: { value: 1 }, uFlip: { value: 1 } }
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: this.skyU,
       vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position*100.,1.);gl_Position=p.xyww;}',
-      fragmentShader: `varying vec3 d;uniform sampler2D tSky;uniform float uDisc;${HAZE}
+      fragmentShader: `varying vec3 d;uniform sampler2D tSky;uniform float uDisc,uFlip;${HAZE}
       void main(){vec3 n=normalize(d);if(uDeep>.5){vec3 c=deepCol(n);if(n.y>.02){vec2 q=n.xz/n.y;float r=texture2D(uCaus,q*.10+uTime*.02).r*texture2D(uCaus,q*.13-uTime*.017).r;c+=vec3(.5,.8,.7)*(uAmbTop+uSunCol*.2)*r*1.3*smoothstep(.02,.5,n.y);}gl_FragColor=vec4(dusk(c),1.);return;}float el=max(n.y,0.);float t=pow(asin(clamp(el,0.,1.))/1.5707963,1./1.7);
-       vec3 c=textureLod(tSky,vec2(atan(n.z,n.x)/6.2831853,clamp(t,.002,.998)),0.).rgb;c=c*c*6.;
+       vec3 c=textureLod(tSky,vec2(atan(n.z,n.x*uFlip)/6.2831853,clamp(t,.002,.998)),0.).rgb;c=c*c*6.;
        float m=max(dot(n,uSun),0.);float lum=dot(c,vec3(.3,.6,.1));
        c+=uSunCol*(smoothstep(.99985,.99993,m)*24.*uDisc+pow(m,900.)*1.6*uDisc+pow(m,60.)*.12);
        c=mix(c,hazeCol(n),exp(-el*46.)*.85);
@@ -100,7 +102,7 @@ export class Env {
     U.uSun.value.set(...p.sun).normalize(); U.uSunCol.value.setRGB(...p.sunCol); U.uFogA.value.setRGB(...p.hor); U.uFogB.value.setRGB(...p.horSun); U.uFogD.value = p.fog; U.uMist.value = p.mist; U.uAmbTop.value.setRGB(...p.top)
     this.sun.color.setRGB(...p.sunCol); this.sun.intensity = 1.25
     this.hemi.color.setRGB(p.top[0] * 1.6 + p.hor[0] * .55, p.top[1] * 1.6 + p.hor[1] * .55, p.top[2] * 1.6 + p.hor[2] * .55); this.hemi.groundColor.setRGB(...p.ground); this.hemi.intensity = 1.5
-    this.skyU.uDisc.value = .12
+    U.uLit.value = { dawn: .55, day: 0, dusk: 1 }[name]; this.skyU.uFlip.value = p.flip ? -1 : 1; this.skyU.uDisc.value = .12
     this.envScene.add(this.dome); const old = this.envRT; this.envRT = this.pm.fromScene(this.envScene, 0, .1, 200); this.scene.add(this.dome); old?.dispose()
     this.scene.environment = this.envRT.texture; this.scene.environmentIntensity = .85; this.skyU.uDisc.value = 1
   }

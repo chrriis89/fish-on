@@ -121,3 +121,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
 .games{display:flex;gap:10px;margin-bottom:16px}.games button{flex:1;min-width:0;text-align:left;padding:11px 14px;border-radius:14px;background:rgba(245,236,214,.10);font:700 22px/1.1 "Barlow Condensed"}.games span{display:block;font:500 14px/1.3 Barlow;margin-top:4px;opacity:.92}.games .act{background:rgba(246,194,91,.26);box-shadow:inset 0 0 0 2px var(--sun)}.bag .cut{opacity:.5}.tally.lb b{font-size:36px}
 @media (orientation:portrait) and (max-width:600px){.games{flex-direction:column}}
 @media (max-height:480px) and (orientation:landscape){.fin .intro{display:none}.games{margin-bottom:10px}.games button{padding:8px 14px}.fin .games~label{margin-bottom:9px}}
+.maprow{display:flex;gap:10px;justify-content:center;padding-top:8px;flex-wrap:wrap}.maprow button{height:44px;font-size:19px;padding:0 20px}.maprow [hidden]{display:none}
+.mapcols{flex:1;min-height:0;display:flex;flex-direction:column}.mapnote{text-align:center;padding-top:8px;font-size:16px}
+@media (max-height:480px) and (orientation:landscape){.mapcols{flex-direction:row;gap:18px}.mapside{width:230px;display:flex;flex-direction:column;justify-content:center;gap:12px}.mapside .mapnote{text-align:left;padding:0}.mapside .maprow{padding:0;flex-direction:column}}
+@media (max-height:480px) and (orientation:landscape){#place{max-width:calc(50vw - 284px - var(--sl))}}

@@ -4,7 +4,7 @@ import { Kit, at } from './build.js'
 import { body } from './lures.js'
 import { patch } from './env.js'
 import { fishMesh } from './fish.js'
-import { SPOTS, depth } from './lake.js'
+import { SPOTS, REAL, depth } from './lake.js'
 import { clamp, lerp, damp, wrapPi } from './util.js'
 import { sfx } from './audio.js'
 import { SEA, AMZ, BIG } from './place.js'
@@ -65,7 +65,7 @@ export class Life {
   }
   update(dt, cam, boat, school, mode) {
     this.t += dt; const t = this.t, o = this.o
-    for (let i = 0; i < 16; i++) { const f = i < 9, a = f ? t * .032 + 1 : t * .05 * (i % 2 ? 1 : -1) + i * 2.1, r = f ? 170 : 40 + i * 7; if (f) { const k = i - 4, h = a + Math.PI / 2; o.position.set(Math.sin(a) * r - Math.sin(h) * Math.abs(k) * 2.4 + Math.cos(h) * k * 2.1, 46 + Math.sin(t * .3 + i) * .6, Math.cos(a) * r - Math.cos(h) * Math.abs(k) * 2.4 - Math.sin(h) * k * 2.1); o.rotation.set(0, h, 0) } else { const s = i % 2 ? 1 : -1; o.position.set(boat.pos.x + Math.sin(a) * r, 15 + i * 1.3 + Math.sin(t * .4 + i) * 2, boat.pos.z - 20 + Math.cos(a) * r); o.rotation.set(0, a + s * Math.PI / 2, s * -.35, 'YXZ') } o.scale.setScalar(f ? 1.25 : .9); o.updateMatrix(); this.birds.setMatrixAt(i, o.matrix) } this.birds.instanceMatrix.needsUpdate = true
+    for (let i = 0; i < 16; i++) { const f = i < 9, a = f ? t * .032 + 1 : t * .05 * (i % 2 ? 1 : -1) + i * 2.1, r = f ? 170 : 40 + i * 7; if (f) { const k = i - 4, h = a + Math.PI / 2; o.position.set((REAL ? boat.pos.x : 0) + Math.sin(a) * r - Math.sin(h) * Math.abs(k) * 2.4 + Math.cos(h) * k * 2.1, 46 + Math.sin(t * .3 + i) * .6, (REAL ? boat.pos.z : 0) + Math.cos(a) * r - Math.cos(h) * Math.abs(k) * 2.4 - Math.sin(h) * k * 2.1); o.rotation.set(0, h, 0) } else { const s = i % 2 ? 1 : -1; o.position.set(boat.pos.x + Math.sin(a) * r, 15 + i * 1.3 + Math.sin(t * .4 + i) * 2, boat.pos.z - 20 + Math.cos(a) * r); o.rotation.set(0, a + s * Math.PI / 2, s * -.35, 'YXZ') } o.scale.setScalar(f ? 1.25 : .9); o.updateMatrix(); this.birds.setMatrixAt(i, o.matrix) } this.birds.instanceMatrix.needsUpdate = true
     for (const d of this.ducks) {
       const L = d.lead, bx = L.x - boat.pos.x, bz = L.z - boat.pos.z, bd = Math.hypot(bx, bz)
       if (!d.i) { L.wait -= dt; if (bd < 9) { L.tx = L.x + bx / bd * 6; L.tz = L.z + bz / bd * 6; L.wait = 1 } else if (L.wait <= 0) { L.wait = 6 + Math.random() * 9; L.tx = L.hx + (Math.random() - .5) * 12; L.tz = L.hz + (Math.random() - .5) * 12 } if (depth(L.tx, L.tz) < .25) { L.tx = L.hx; L.tz = L.hz } }

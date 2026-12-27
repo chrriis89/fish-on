@@ -4,7 +4,7 @@ import { geom } from './models.js'
 import { patch, U } from './env.js'
 import { tex, rng, clamp, lerp, damp, smooth, wrapPi } from './util.js'
 import { SPECIES, LEGEND, TK, WT, SHALLOW } from './species.js'
-import { depth, height, shore, SPOTS, spotAt } from './lake.js'
+import { depth, SPOTS, spotAt, REAL } from './lake.js'
 import { Kit, at } from './build.js'
 import { SEA, AMZ, BIG } from './place.js'
 import { seaY } from './sea.js'
@@ -56,8 +56,8 @@ export class School {
     this.R = rng(2024); this.fish = []; this.scene = scene; this.im = {}
     for (const sp in SPECIES) { const g = fishGeo(sp, true).clone(); const iS = new THREE.InstancedBufferAttribute(new Float32Array(MAXI * 3), 3); iS.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iS', iS); const m = new THREE.InstancedMesh(g, fishMat(sp, true), MAXI); m.count = 0; m.frustumCulled = false; m.castShadow = true; m.layers.set(1); scene.add(m); this.im[sp] = m }
     const R = this.R; const place = (sp, cx, cz, r, spot, n) => { const S = SPECIES[sp]; for (let i = 0, g = 0; i < n && g < 200; g++) { const a = R() * 6.283, q = Math.sqrt(R()) * r, x = cx + Math.cos(a) * q, z = cz + Math.sin(a) * q, d = depth(x, z); if (d < .9 || d < S.depth[0] * .8) continue; const k = Math.pow(R(), 2.1); this.add(sp, x, z, lerp(S.len[0], S.len[1], k), spot); i++ } }
-    for (const s of SPOTS) { if (s.type === 'shop' && AMZ) { place('piranha', 0, 218, 20, 'shop', 12); place('peacock', 0, 214, 24, 'shop', 5); continue } if (s.type === 'shop' && SEA) { place('snapper', 0, 224, 16, 'shop', 10); place('cuda', 0, 220, 20, 'shop', 4); continue } if (s.type === 'shop') { place('bluegill', 0, 226, 14, 'shop', 14); place('largemouth', 0, 228, 16, 'shop', 4); place('crappie', 4, 226, 14, 'shop', 4); continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * (SEA ? s.r * s.r / 640 : AMZ ? s.r * s.r / 700 : 2.6))) } }
-    for (const sp in SPECIES) { const w = SPECIES[sp].spots.open || 0; for (let i = 0; i < w * 12; i++) { const x = SEA ? R.range(-400, 400) : AMZ ? R.range(-360, 360) : R.range(-230, 230), z = SEA ? R.range(-480, 180) : AMZ ? R.range(-330, 215) : R.range(-240, 215); if (depth(x, z) > 2) place(sp, x, z, 12, null, 1 + (sp === 'bluegill' ? 3 : 0)) } }
+    for (const s of SPOTS) { if (s.type === 'shop' && AMZ) { place('piranha', 0, 218, 20, 'shop', 12); place('peacock', 0, 214, 24, 'shop', 5); continue } if (s.type === 'shop') { const [x, z] = s.shop.out(0, 224); if (SEA) { place('snapper', x, z, 16, 'shop', 10); place('cuda', x, z, 20, 'shop', 4) } else { place('bluegill', x, z, 14, 'shop', 14); place('largemouth', x, z, 16, 'shop', 4); place('crappie', x, z, 14, 'shop', 4) } continue } for (const sp in SPECIES) { const w = SPECIES[sp].spots[s.type]; if (w) place(sp, s.x, s.z, s.r * 1.05, s.id, Math.round(w * SPECIES[sp].rarity * (SEA ? s.r * s.r / 640 : AMZ ? s.r * s.r / 700 : 2.6))) } }
+    for (const sp in SPECIES) { const w = SPECIES[sp].spots.open || 0; if (REAL) { for (let i = 0; i < w * (SEA ? 16 : 12) * (sp === 'bluegill' ? 3 : 1); i++) this.add(sp, 1e6, 1e6, lerp(SPECIES[sp].len[0], SPECIES[sp].len[1], Math.pow(R(), 2.1)), null).roam = 1; continue } for (let i = 0; i < w * 12; i++) { const x = R.range(-360, 360), z = R.range(-330, 215); if (depth(x, z) > 2) place(sp, x, z, 12, null, 1 + (sp === 'bluegill' ? 3 : 0)) } }
     const l = SPOTS.find(s => s.id === LEGEND.spot); this.legend = this.add(LEGEND.sp, l.x - 6, l.z - 8, LEGEND.len, l.id); this.legend.legend = true
     // fish that belong nowhere in particular: they turn up wherever you stop, so any water worth fishing holds some
     this.rovers = []; for (let i = 0; i < 22; i++) { const f = this.add(Object.keys(SPECIES)[0], l.x, l.z, 8, null); f.rover = 1; f.gone = 1e9; this.rovers.push(f) }
@@ -90,6 +90,8 @@ export class School {
     const n = {}; for (const sp in this.im) n[sp] = 0; const cx = cam.position.x, cz = cam.position.z
     for (const f of this.fish) {
       if (f.rest > 0) f.rest -= dt; if (f.gone) { if (f.rover) continue; f.gone -= dt; if (f.gone <= 0) { f.gone = 0; f.x = f.hx; f.z = f.hz; f.st = 'cruise'; f.tgt = null; if (!f.legend) { const S = SPECIES[f.sp]; f.len = lerp(S.len[0], S.len[1], Math.pow(Math.random(), 2.1)); f.m = f.len * .0254; f.mood = lerp(.75, 1.25, Math.random()) } } continue }
+      // open water is endless here, so its fish keep pace with the boat instead of being strewn over the whole map
+      if (f.roam && f.st === 'cruise' && Math.hypot(f.x - boat.pos.x, f.z - boat.pos.z) > 190) { const S = SPECIES[f.sp], a = Math.random() * 6.283, r = 45 + Math.random() * 120, x = boat.pos.x + Math.sin(a) * r, z = boat.pos.z + Math.cos(a) * r, d = depth(x, z); if (d < 2 || d < S.depth[0]) continue; f.x = f.hx = x; f.z = f.hz = z; f.dep = lerp(S.depth[0], Math.min(S.depth[1], d), Math.random()); f.y = -Math.min(f.dep, d - .2); f.tgt = null }
       const dx = f.x - cx, dz = f.z - cz, d2 = dx * dx + dz * dz; const far = d2 > 75 * 75; f.acc = (f.acc || 0) + dt; if (far && f.acc < .5) continue; const h = Math.min(f.acc, .5); f.acc = 0
       f.cool = Math.max(0, f.cool - h)
       if (f.st === 'cruise') { f.t -= h; if (f.t <= 0 || !f.tgt) { const R = this.R, a = R() * 6.283, r = R.range(2, 9) * (f.m > 1.2 ? 2.6 : 1); let x = f.hx + Math.cos(a) * r, z = f.hz + Math.sin(a) * r; if (depth(x, z) < .8) { x = f.hx; z = f.hz } f.tgt = [x, -Math.min(f.dep * R.range(.7, 1.15), Math.max(.35, depth(x, z) - .25)), z]; f.t = R.range(3, 9); f.cs = R.range(.12, .55) * (1 + Math.min(1.6, f.m * .5) * (BIG ? 1 : 0)); if (SPECIES[f.sp].shark && !SPECIES[f.sp].deep && R() < .6) f.tgt[1] = -.05 }
