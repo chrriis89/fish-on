@@ -127,11 +127,13 @@ export function shore(x, z) { if (REAL) return layered('s', x, z); const i = cla
 export function cover(x, z) { if (!REAL) return WOOD; for (let i = L.length - 1; i >= 0; i--) { const l = L[i]; if (x < l.x0 || x > l.x1 || z < l.z0 || z > l.z1) continue; return l.c[Math.min(l.cd - 1, Math.round((z - l.z0) / l.r / 2)) * l.cw + Math.min(l.cw - 1, Math.round((x - l.x0) / l.r / 2))] } return ROCK }
 export function spotAt(x, z) { let b = null, m = 1e9; for (const s of SPOTS) { const d = Math.hypot(x - s.x, z - s.z); if (d < s.r * 1.25 && d < m) { m = d; b = s } } return b }
 // ---- the chart: where a game position really is. Dana Point, Avalon and Pyramid Cove are true size; the open sea between them is drawn in.
+// off Dana Point the true-size water ends sooner on the seaward side: metres south of `h` count `q` times over (see places.py)
+const reach = (dx, dz, h = 0, q = 0) => Math.hypot(dx, dz + Math.min(0, dz + h) * q)
 export function real(x, z) {
   const S = GEO.sites, k = GEO.shrink, X = -x; let e = S[0][0] + X * k, n = S[0][1] + z * k; const e0 = e, n0 = n
-  for (const [a, b, sx, sz, r0, r1] of S) { const u = -sx, f = 1 - smooth(r0, r1, Math.hypot(X - u, z - sz)); e += f * (a + X - u - e0); n += f * (b + z - sz - n0) } return [e, n]
+  for (const [a, b, sx, sz, r0, r1, h, q] of S) { const u = -sx, f = 1 - smooth(r0, r1, reach(X - u, z - sz, h, q)); e += f * (a + X - u - e0); n += f * (b + z - sz - n0) } return [e, n]
 }
 export function unreal(e, n) {
-  const S = GEO.sites, k = GEO.shrink; for (const [a, b, sx, sz, r0] of S) if (Math.hypot(e - a, n - b) < r0) return [sx - (e - a), sz + n - b]
+  const S = GEO.sites, k = GEO.shrink; for (const [a, b, sx, sz, r0, , h, q] of S) if (reach(e - a, n - b, h, q) < r0) return [sx - (e - a), sz + n - b]
   let x = -(e - S[0][0]) / k, z = (n - S[0][1]) / k; for (let i = 0; i < 60; i++) { const [E, M] = real(x, z), [a, c] = real(x + 1, z), [b, d] = real(x, z + 1), A1 = a - E, B1 = b - E, C1 = c - M, D1 = d - M, q = A1 * D1 - B1 * C1, u = e - E, v = n - M; let dx = (u * D1 - v * B1) / q, dz = (v * A1 - u * C1) / q; const m = Math.min(1, 60 / (Math.hypot(dx, dz) || 1)); x += dx * m; z += dz * m; if (Math.hypot(u, v) < 5) break } return [x, z]
 }

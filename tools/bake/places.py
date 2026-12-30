@@ -272,22 +272,28 @@ UTM = 'EPSG:26911'
 SITES = [  # real easting, northing; radius that is true size; radius where the blend to the drawn-in sea ends
     ((435400, 3702200), 1350, 2300), ((376900, 3690400), 850, 1550), ((372500, 3632200), 1300, 2050)]
 SHRINK = 14
+# The shelf off Dana Point is 40 ft deep for the better part of a mile. True size stops soon after the breakwater there, so the
+# crossing doesn't spend its first third on it: metres south of HINGE count SQUEEZE times over.
+HINGE, SQUEEZE = [280, 0, 0], [10, 0, 0]
 WORLD = [((e - 435400) / SHRINK, (n - 3702200) / SHRINK) for (e, n), _, _ in SITES]
+
+
+def reach(dx, dy, hinge, squeeze): return np.hypot(dx, dy + np.minimum(0, dy + hinge) * squeeze)
 
 
 def warp(x, z):
     """game position to real easting and northing, and the local scale (1 where true size)"""
     X, Y = -np.asarray(x, float), np.asarray(z, float); e, n = 435400 + X * SHRINK, 3702200 + Y * SHRINK; far = np.ones_like(X)
     E, N = e.copy(), n.copy()
-    for (a, b), (u, v), (_, r0, r1) in zip([q[0] for q in SITES], WORLD, SITES):
-        f = 1 - smooth(r0, r1, np.hypot(X - u, Y - v)); E += f * (a + X - u - e); N += f * (b + Y - v - n); far = far * (1 - f)
+    for ((a, b), r0, r1), (u, v), h, q in zip(SITES, WORLD, HINGE, SQUEEZE):
+        f = 1 - smooth(r0, r1, reach(X - u, Y - v, h, q)); E += f * (a + X - u - e); N += f * (b + Y - v - n); far = far * (1 - f)
     return E, N, far
 
 
 def unwarp(e, n):
     X, Y = (e - 435400) / SHRINK, (n - 3702200) / SHRINK
-    for (a, b), (u, v), (_, r0, _) in zip([q[0] for q in SITES], WORLD, SITES):
-        if math.hypot(e - a, n - b) < r0: return -(u + e - a), v + n - b
+    for ((a, b), r0, _), (u, v), h, q in zip(SITES, WORLD, HINGE, SQUEEZE):
+        if reach(e - a, n - b, h, q) < r0: return -(u + e - a), v + n - b
     x, z = -X, Y
     for _ in range(80):
         E, N, _ = warp(x, z); h = 1.; Ex, Nx, _ = warp(x + h, z); Ez, Nz, _ = warp(x, z + h); J = np.array([[Ex - E, Ez - E], [Nx - N, Nz - N]], float); d = np.linalg.solve(J, [e - E, n - N]); k = min(1, 60 / max(1e-6, np.hypot(*d))); x += d[0] * k; z += d[1] * k
@@ -358,7 +364,7 @@ def ocean():
     P.houses(allB); P.lines('piers', piers); P.lines('fingers', fingers); P.lines('decks', decks); P.lines('boats', boats); P.lines('trees', trees); P.meta['docks'] = []
     # the chart: real north-up bathymetry, and where each game position falls on it
     e0, n0, cr = 341000, 3617500, 300; CW, CH = 356, 306; e, n = np.meshgrid(e0 + (np.arange(CW) + .5) * cr, n0 + CH * cr - (np.arange(CH) + .5) * cr); P.meta['chart'] = dict(e0=e0, n0=n0, r=cr, w=CW, h=CH); P.blobs.append(delta(enc(soft(e, n))))
-    P.meta['sites'] = [[*s[0], round(-w[0], 2), round(w[1], 2), s[1], s[2]] for s, w in zip(SITES, WORLD)]; P.meta['shrink'] = SHRINK
+    P.meta['sites'] = [[*s[0], round(-w[0], 2), round(w[1], 2), s[1], s[2], h, q] for s, w, h, q in zip(SITES, WORLD, HINGE, SQUEEZE)]; P.meta['shrink'] = SHRINK
     ll = lambda lon, lat: tuple(q[0] for q in transform('EPSG:4326', UTM, [lon], [lat])); marks = {}
     for k, v in dict(lasuen=(407000, 3696500), crespi=(418500, 3664500), emery=(370000, 3655200), catbasin=(371000, 3672000), sanpedro=(361000, 3722000), sdtrough=(437000, 3634000), avalonbank=(386000, 3697000), farnsworth=ll(-118.517, 33.343), slide=(388500, 3680500), escarp=(361000, 3685500), scescarp=(363000, 3650000), thirty=(425000, 3627000), valiant=ll(-118.3262, 33.3512), casino=ll(-118.3256, 33.3489), danahead=ll(-117.7135, 33.4590), doheny=ll(-117.683, 33.4595), jetty=ll(-117.697, 33.4560), sanmateo=(436500, 3694500), pyramidhead=(374700, 3631500), pyramidcove=(371200, 3631700)).items():
         x, z = unwarp(*v); E, N, far = warp(x, z); marks[k] = [round(x), round(z), round(float(sample(np.array([[x]]), np.array([[z]]))[0][0, 0])), round(float(base(np.array([v[0]]), np.array([v[1]]))[0])), round(float(far), 2)]
